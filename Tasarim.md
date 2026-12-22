@@ -151,9 +151,12 @@ harcanan kısım kiremit rengiyle ve eksi işaretiyle ayrılır. Ayarlar ekranı
 - Tutarlar kuruş olarak tam sayı tutulur. Kayıtlar tek JSON dosyasında, bölünmeden yazılır.
 - PC'deki araç ile PDFKit yazıyı farklı sırada verebilir. Okuyucu bu yüzden satırları sayfadaki
   konumlarına göre kurar; GitHub'daki Mac'te üretilen örnek PDF'lerle PDFKit üzerinden denenir.
-- Akbank PDF'inde harfler EBCDIC (kod sayfası 1026) koduyla durur ve çözme tablosu yoktur; sıradan
-  PDF okuyucular anlamsız metin verir. Okuyucu ham kodu kendi 1026 tablosuyla çözer. PDFKit ham kodu
-  bozuyorsa sayfa içeriği CGPDFScanner ile okunur; bu, 2. adımda ilk denenecek şeydir.
+- Akbank PDF'inde harfler EBCDIC koduyla durur ve çözme tablosu yoktur; sıradan PDF okuyucular
+  anlamsız metin verir. Kodlar 500 sayfasına uyar (önce 1026 sanılmıştı, gizli örnek uymadı). ı, İ, ş, Ş,
+  ğ, Ğ bu sayfada yoktur ve her yazı tipinde başka koddadır; okuyucu bunları bilinen sözcüklerden
+  çıkarır. Okuyucunun PC'deki ilk örneği `araclar/PdfOkuyucu.cs`; gerçek ekstrede doğrulanınca
+  Swift'e taşınır. Telefonda ham kod PDFKit'ten değil CGPDFScanner'dan alınır; 2. adımda ilk
+  denenecek şey budur.
 - Okuma, sınıflandırma ve hesap kuralları ekranlardan ayrı durur, hepsinin testi olur.
 - Ücretsiz Apple hesabında uygulama 7 günde bir yenilenir ve telefonda aynı anda en fazla
   3 böyle uygulama durabilir. Su uygulamasıyla birlikte 2 olur.

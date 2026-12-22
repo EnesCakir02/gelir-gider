@@ -22,7 +22,15 @@ $aciklama = @{
     Acilmadi   = 'Dosya açılamadı ya da PDF değil. Başka bir dosya dene.'
 }
 
-function Convert-Ekstre([string]$Ad, [string]$Yol) {
+function Get-GizliCikti([string]$Yol) {
+    $ekstre = Read-EkstrePdf $Yol
+    if (-not $ekstre.Neden) {
+        $satirlar = @(Format-GizliEkstre $ekstre)
+        Write-Host "  Kontrol: $($ekstre.Kontrol -join '; ')"
+        return @{ Acik = Get-AcikSozcuk (($satirlar -replace '^s\d+ y=\S+') -join "`n")
+            Metin = (@($ekstre.Kontrol) + $ekstre.Rapor + '' + $satirlar) -join "`r`n" }
+    }
+    # Akbank düzeninde değilse ya da şifreliyse düz metin olarak okunur.
     $sonuc = Read-PdfMetni $Yol ''
     for ($deneme = 1; $sonuc.Durum -eq 'SifreGerek' -and $deneme -le 3; $deneme++) {
         if ($deneme -gt 1) { Write-Host '  Şifre tutmadı.' }
@@ -31,15 +39,21 @@ function Convert-Ekstre([string]$Ad, [string]$Yol) {
     if ($sonuc.Durum -ne 'Tamam') { Write-Host "  $($aciklama[$sonuc.Durum])"; return }
 
     $gizli = ConvertTo-GizliMetin $sonuc.Metin
-    $acik = (Get-AcikSozcuk $gizli) -join ', '
+    $acik = Get-AcikSozcuk $gizli
     $gizli = $gizli -replace "`f", "`r`n===== SAYFA SONU =====`r`n"
-    $gizli = "$($sonuc.Teknik -replace "`n", ", ")`r`n`r`n$gizli"
+    $gizli = "Yeni okuyucu kullanılmadı: $($ekstre.Neden)`r`n$($sonuc.Teknik -replace "`n", ", ")`r`n`r`n$gizli"
+    @{ Acik = $acik; Metin = $gizli }
+}
+
+function Convert-Ekstre([string]$Ad, [string]$Yol) {
+    $cikti = Get-GizliCikti $Yol
+    if (-not $cikti) { return }
     [void](New-Item -ItemType Directory -Force $Hedef)
     $dosya = Join-Path (Resolve-Path $Hedef) "$Ad.txt"
-    [IO.File]::WriteAllText($dosya, $gizli, (New-Object Text.UTF8Encoding $true))
+    [IO.File]::WriteAllText($dosya, $cikti.Metin, (New-Object Text.UTF8Encoding $true))
     Write-Host "  Yazıldı: $dosya"
     Write-Host '  Açık kalan sözcükler:'
-    Write-Host "  $acik"
+    Write-Host "  $($cikti.Acik -join ', ')"
     $dosya
 }
 
@@ -53,6 +67,9 @@ foreach ($is in @(@('kart', 'Kredi kartı ekstresi', $Kart), @('hesap', 'Hesap e
     $yol = $is[2]
     if (-not $yol -and -not $Penceresiz) { $yol = Select-Pdf "$($is[1]) PDF'ini seç" }
     if (-not $yol) { Write-Host '  Atlandı.'; continue }
+    $ozet = (Get-FileHash -LiteralPath $yol -ErrorAction SilentlyContinue).Hash
+    if ($ozet -and $ozet -eq $kartOzeti) { Write-Host '  Bu, kart için seçtiğin PDF''in aynısı. Atlandı.'; continue }
+    if ($is[0] -eq 'kart') { $kartOzeti = $ozet }
     $yazilan += @(Convert-Ekstre $is[0] $yol)
 }
 

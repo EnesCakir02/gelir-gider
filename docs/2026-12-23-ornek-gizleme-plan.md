@@ -30,7 +30,7 @@ sütun sırası, taksit yazımı ve eksi işareti ancak o zaman bilinir.
 2. Büyük İ/I karışıklığı ("KESİM", "KESIM", "Kesim"): üçü de tanınır.
 3. Birleşik harfler ("ﬁ", ayrı yazılmış nokta): açıkta harf kalmaz.
 4. Yazısı olmayan (resim) PDF: boş dosya değil, açıklama çıkar.
-5. Akbank PDF'i harfleri EBCDIC 1026 koduyla verir (kullanıcının ilk denemesinde çıktı): çözülür, sonra gizlenir.
+5. Akbank PDF'i harfleri EBCDIC 1026 koduyla verir (kullanıcının ilk denemesinde çıktı): çözülür, sonra gizlenir. Sonradan: kodlar 1026 değil 500 sayfasına uyuyor; satır ve sütunları konumuyla okuyan `araclar/PdfOkuyucu.cs` eklendi, araç önce onu dener.
 6. Şifreli PDF, yanlış şifre, boşluklu ve Türkçe harfli yol: yeniden sorulur, araç çökmez.
 
 ---

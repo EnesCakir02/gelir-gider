@@ -37,9 +37,9 @@ $gecici = Join-Path $env:TEMP "gelir gider ığşİ $PID"
 [void](New-Item -ItemType Directory $gecici)
 try {
     $yazi = 'BT /F1 12 Tf 72 720 Td (Toplam Borcu 1.234,56 TL ALI VELI) Tj ET'
-    [OrnekPdf]::Yaz("$gecici\acik.pdf", $yazi, $null)
+    [OrnekPdf]::Yaz("$gecici\acik.pdf", $yazi, [NullString]::Value)
     [OrnekPdf]::Yaz("$gecici\sifreli ekstre.pdf", $yazi, 'gizli "1"\')
-    [OrnekPdf]::Yaz("$gecici\resim.pdf", '72 700 200 50 re f', $null)
+    [OrnekPdf]::Yaz("$gecici\resim.pdf", '72 700 200 50 re f', [NullString]::Value)
     Set-Content "$gecici\bozuk.pdf" 'bu bir PDF degil'
 
     $acik = Read-PdfMetni "$gecici\acik.pdf" ''
@@ -57,12 +57,55 @@ try {
     $satirlar = 'Axess Dönem Borcu', '12,747.50 TL', 'HESAP KESİM TARİHİ: 17/07/2026', 'ŞULE ÇAĞ ĞÜ ıiöüçş 7', '**** **** **** 7417'
     $icerik = 'BT /F1 10 Tf 60 750 Td '
     foreach ($s in $satirlar) { $icerik += [OrnekPdf]::Ebcdic($s) + ' Tj 0 -20 Td ' }
-    [OrnekPdf]::Yaz("$gecici\ebcdic.pdf", "$icerik ET", $null, $true)
+    [OrnekPdf]::Yaz("$gecici\ebcdic.pdf", "$icerik ET", [NullString]::Value, $true)
     $eb = Read-PdfMetni "$gecici\ebcdic.pdf" ''
     Test-Esit 'EBCDIC PDF açılır' $eb.Durum 'Tamam'
     Test-Esit 'EBCDIC çözülür' (($eb.Metin.Trim() -split '\s*\n\s*') -join '|') ($satirlar -join '|')
     Test-Esit 'EBCDIC gizlenir' (((ConvertTo-GizliMetin $eb.Metin).Trim() -split '\s*\n\s*') -join '|') 'Axess Dönem Borcu|99,999.99 TL|HESAP KESİM TARİHİ: 99/99/9999|XXXX XXX XX xxxxxx 9|**** **** **** 9999'
     Test-Esit 'yazı tipi bilgisi' (($eb.Teknik -split "`n") -match 'Type1').Count 1
+
+    # Akbank kart ekstresinin yapısı: iki yazı tipi, ı İ ş Ş ğ Ğ her birinde başka kodda.
+    $ozel = @(@(0x9D, 0xBC, 0x9B, 0xBE, 0xAC, 0xAF), @(0xB7, 0xB7, 0xB6, 0xB9, 0xB4, 0xB5))
+    $ozel[1][1] = 0xB8
+    $satirlar = @(
+        '60|800|0|Kart Numarası', '200|800|0|5400 12** **** 3456', '60|785|0|Dönem Borcu', '200|785|0|6,850.00 TL',
+        '60|770|1|Sayın AYŞE ÇAĞLAR', '60|755|0|Hesap Kesim Tarihi: 14/12/2026',
+        '60|700|0|İşlem Tarihi', '150|700|0|Açıklama', '400|700|0|Tutar (TL)',
+        '60|680|0|01/12/2026', '150|680|0|Önceki Dönem Hesap Özeti Bakiyesi', '410|680|0|4,000.00',
+        '60|670.4|0|02/12/2026', '150|670|0|ÖDEMENİZ İÇİN TEŞEKKÜRLER', '410|670|0|4,000.00(-)',
+        '60|660|0|18/11/2026', '150|660|0|YILDIZ ELEKTRONİK (5,100.00 TL) 4/6.taksit', '410|660|0|850.00', '500|660|0|1700.00x2',
+        '60|650|0|25/11/2026', '150|650|0|ALIŞVERİŞ MAĞAZASI İSTANBUL', '405|650|0|6,000.00',
+        '60|630|0|Genel Toplam', '405|630|0|6,850.00',
+        '60|600|1|Nakit çekim işlemlerinde aylık faiz oranı %3,25 olarak değiştirilmiştir')
+    [OrnekPdf]::Ekstre("$gecici\akbank.pdf", $satirlar, $ozel)
+    $ek = Read-EkstrePdf "$gecici\akbank.pdf"
+    $duzMetin = ($ek.Satirlar | ForEach-Object { ($_.Parcalar | ForEach-Object { $_.Metin }) -join '|' }) -join "`n"
+    Test-Esit 'iki sütun ayrı parça' ($duzMetin -split "`n")[0] 'Kart Numarası|5400 12** **** 3456'
+    Test-Esit 'küçük yükseklik farkı aynı satır' ($duzMetin -match '(?m)^02/12/2026\|ÖDEMENİZ İÇİN TEŞEKKÜRLER\|4,000\.00\(-\)$') $true
+    Test-Esit 'başlık harfleri' ($duzMetin -match '(?m)^İşlem Tarihi\|Açıklama\|Tutar \(TL\)$') $true
+    Test-Esit 'büyük harfler' ($duzMetin -match 'ALIŞVERİŞ MAĞAZASI İSTANBUL') $true
+    Test-Esit 'ikinci yazı tipi' ($duzMetin -match 'aylık faiz oranı %3,25 olarak değiştirilmiştir') $true
+    Test-Esit 'sütunun yeri' ($ek.Satirlar[0].Parcalar[1].X1) 200
+    Test-Esit 'toplam kontrolü' ($ek.Kontrol -join '; ') 'Tutar sütunu: 3 artı, 1 eksi; Genel Toplam = Dönem Borcu: evet; artılar - eksiler = Genel Toplam: evet'
+    Test-Esit 'başka düzendeki PDF' (Read-EkstrePdf "$gecici\acik.pdf").Neden 'Akbank düzeni değil'
+    [OrnekPdf]::Yaz("$gecici\kilitli.pdf", $yazi, "")
+    Test-Esit 'şifre sormayan kilitli PDF' (Read-EkstrePdf "$gecici\kilitli.pdf").Neden 'Akbank düzeni değil, şifreli'
+    Test-Esit 'kilitli PDF eski yolla açılır' (Read-PdfMetni "$gecici\kilitli.pdf" '').Durum 'Tamam'
+    Test-Esit 'olmayan dosyanın nedeni' ([bool](Read-EkstrePdf "$gecici\yok.pdf").Neden) $true
+    Test-Esit 'okunan ekstrede neden yok' $ek.Neden $null
+    $akis = @{ Kart = "$gecici\akbank.pdf"; Hedef = "$gecici\ornek2"; Penceresiz = $true }
+    & "$PSScriptRoot\gizle.ps1" @akis 6>$null
+    $yazilan = Get-Content -Raw -Encoding UTF8 "$gecici\ornek2\kart.txt"
+    Test-Esit 'gizli satır' ($yazilan -match '(?m)^s1 y=660\.0 \| 60-110 99/99/9999 \| 150-360 XXXXXX XXXXXXXXXX \(9,999\.99 TL\) 9/9\.taksit \| 410-440 999\.99 \| 500-545 9999\.99x9\r?$') $true
+    Test-Esit 'gizli metinde ad yok' ($yazilan -match 'AYŞE|ÇAĞLAR|YILDIZ|850|3456') $false
+    & "$PSScriptRoot\gizle.ps1" @akis -Hesap $akis.Kart 6>$null
+    Test-Esit 'aynı dosya iki kez seçilirse' (Test-Path "$gecici\ornek2\hesap.txt") $false
+    Copy-Item "$gecici\akbank.pdf" "$gecici\kopya.pdf"
+    & "$PSScriptRoot\gizle.ps1" @akis -Hesap "$gecici\kopya.pdf" 6>$null
+    Test-Esit 'aynı dosyanın kopyası seçilirse' (Test-Path "$gecici\ornek2\hesap.txt") $false
+    & "$PSScriptRoot\gizle.ps1" @akis -Hesap "$gecici\acik.pdf" 6>$null
+    Test-Esit 'neden çıktıda' ((Get-Content -Encoding UTF8 "$gecici\ornek2\hesap.txt")[0]) 'Yeni okuyucu kullanılmadı: Akbank düzeni değil'
+    if ($env:GG_GOSTER) { $yazilan }
 
     # Kullanıcı akışı: şifreyi klavye yerine sıradan verir.
     $global:Sifreler = New-Object Collections.Queue
@@ -73,7 +116,7 @@ try {
     Test-Esit 'üç yanlış şifrede dosya yazılmaz' (Test-Path "$gecici\ornek\kart.txt") $false
     'yanlis', 'gizli "1"\' | ForEach-Object { $global:Sifreler.Enqueue($_) }
     & "$PSScriptRoot\gizle.ps1" @akis 6>$null
-    Test-Esit 'ikinci denemede doğru şifre' (Get-Content -Encoding UTF8 "$gecici\ornek\kart.txt")[2].Trim() 'Toplam Borcu 9.999,99 TL XXX XXXX'
+    Test-Esit 'ikinci denemede doğru şifre' (Get-Content -Encoding UTF8 "$gecici\ornek\kart.txt")[3].Trim() 'Toplam Borcu 9.999,99 TL XXX XXXX'
     Test-Esit 'seçilmeyen hesap atlanır' (Test-Path "$gecici\ornek\hesap.txt") $false
 } finally { Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue; Remove-Item -Recurse -Force -LiteralPath $gecici }
 

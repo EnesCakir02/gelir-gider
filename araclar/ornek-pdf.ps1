@@ -1,5 +1,5 @@
 ﻿# Testler icin kucuk PDF'ler uretir (istenirse 40 bit RC4 ile sifreli). Yalnizca testler.ps1 kullanir.
-Add-Type -TypeDefinition @'
+Add-Type -ReferencedAssemblies System.dll -TypeDefinition @'
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -42,6 +42,43 @@ public static class OrnekPdf
         var sb = new StringBuilder("<");
         foreach (var b in Encoding.GetEncoding(1026).GetBytes(metin)) sb.Append(b.ToString("X2"));
         return sb + ">";
+    }
+
+
+    // Akbank ekstresi gibi: Type3 yazı tipleri, sıkıştırılmış akışlar, sözlükler nesne akışında.
+    // ozel[n]: n. yazı tipinde "ıİşŞğĞ" harflerinin kodları (0: yok). satir: "x|y|yazı|metin"
+    public static void Ekstre(string yol, string[] satirlar, int[][] ozel)
+    {
+        var icerik = new StringBuilder("q 0.5 0 0 0.5 0 0 cm\n");
+        foreach (var s in satirlar)
+        {
+            var p = s.Split(new[] { '|' }, 4); int f = int.Parse(p[2]);
+            icerik.Append("BT /F" + f + " 1 Tf 1 0 0 1 " + (2 * int.Parse(p[0])) + " " + (2 * double.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture)).ToString(System.Globalization.CultureInfo.InvariantCulture) + " Tm <");
+            foreach (char c in p[3]) { int o = "ıİşŞğĞ".IndexOf(c); icerik.Append((o >= 0 ? ozel[f][o] : Encoding.GetEncoding(500).GetBytes(c.ToString())[0]).ToString("X2")); }
+            icerik.Append("> Tj ET\n");
+        }
+        icerik.Append("Q");
+        var govde = Sikistir(L1.GetBytes(icerik.ToString()));
+        var ic = new List<string> { "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 /Resources << /Font << /F0 6 0 R /F1 7 0 R >> >> >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>" };
+        var en = new StringBuilder(); for (int i = 0; i < 256; i++) en.Append("10 ");
+        var tip = "<< /Type /Font /Subtype /Type3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 10 10] /FirstChar 0 /LastChar 255 /Widths [" + en + "] /Encoding << /Differences [0 /g0] >> /CharProcs << >> >>";
+        ic.Add(tip); ic.Add(tip); int[] no = { 1, 2, 3, 6, 7 };
+        var bas = new StringBuilder(); var gov = new StringBuilder();
+        for (int i = 0; i < ic.Count; i++) { bas.Append(no[i] + " " + gov.Length + " "); gov.Append(ic[i] + "\n"); }
+        var akis = Sikistir(L1.GetBytes(bas.ToString() + gov));
+        using (var d = File.Create(yol))
+        {
+            Action<string> y = t => { var b = L1.GetBytes(t); d.Write(b, 0, b.Length); };
+            y("%PDF-1.5\n4 0 obj\n<< /Filter /FlateDecode /Length 8 0 R >>\nstream\r\n"); d.Write(govde, 0, govde.Length); y("\nendstream\nendobj\n8 0 obj\n" + govde.Length + "\nendobj\n");
+            y("5 0 obj\n<< /Type /ObjStm /N " + ic.Count + " /First " + bas.Length + " /Filter [/FlateDecode] /Length " + akis.Length + " >>\nstream\n"); d.Write(akis, 0, akis.Length); y("\nendstream\nendobj\n%%EOF\n");
+        }
+    }
+    static byte[] Sikistir(byte[] b)
+    {
+        var m = new MemoryStream(); m.WriteByte(0x78); m.WriteByte(0x9C);
+        using (var z = new System.IO.Compression.DeflateStream(m, System.IO.Compression.CompressionMode.Compress, true)) z.Write(b, 0, b.Length);
+        m.Write(new byte[4], 0, 4); return m.ToArray();
     }
 
     // sifre null: sifresiz.
