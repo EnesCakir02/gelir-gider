@@ -150,8 +150,8 @@ struct KartEkstresi {
         for s in satirlar {
             guard let b = s.parcalar.first(where: { $0.metin == baslik }) else { continue }
             let adaylar = satirlar.filter { $0.sayfa == s.sayfa && abs($0.y - s.y) < 4 }.flatMap(\.parcalar)
-            if let deger = adaylar.filter({ $0.x1 > b.x2 }).sorted(by: { $0.x1 < $1.x1 }).lazy.compactMap({ cevir($0.metin) }).first {
-                return deger
+            for aday in adaylar.sorted(by: { $0.x1 < $1.x1 }) where aday.x1 > b.x2 {
+                if let deger = cevir(aday.metin) { return deger }
             }
         }
         return nil
