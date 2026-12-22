@@ -1,0 +1,7 @@
+ornek/
+*.pdf
+*.xcodeproj
+Uretilen/
+build/
+Payload/
+*.ipa
