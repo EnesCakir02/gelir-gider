@@ -75,7 +75,7 @@ struct KokView: View {
             NavigationStack(path: $yol) {
                 AyView(ay: $ay, bugun: bugun) { pencere = $0 }
                     .navigationDestination(for: KayitListesi.self) { liste in
-                        KayitlarView(liste: liste, ay: ay) { pencere = .duzenle($0) }
+                        KayitlarView(liste: liste) { pencere = .duzenle($0) }
                     }
             }
         case .okunamadi:
@@ -108,8 +108,8 @@ struct KokView: View {
         switch UserDefaults.standard.string(forKey: "ekran") {
         case "form": pencere = .ekle(bugun)
         case "duzenle": pencere = depo.veri.kayitlar.first { $0.nakit }.map(Pencere.duzenle)
-        case "kategori": yol = [.kategori("market")]
-        case "gelir": yol = [.gelir]
+        case "kategori": yol = [KayitListesi(ay: ay, secim: .kategori("market"))]
+        case "gelir": yol = [KayitListesi(ay: ay, secim: .gelir)]
         case "ekstre": pencere = .ekstre(UserDefaults.standard.string(forKey: "dosya").map { URL(fileURLWithPath: $0) })
         default: break
         }

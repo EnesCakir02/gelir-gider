@@ -76,8 +76,8 @@ struct AyView: View {
         }
     }
 
-    private func satir(_ hedef: KayitListesi, _ ad: String, _ tutar: Int, _ kuruslu: Bool, renk: Color) -> some View {
-        NavigationLink(value: hedef) {
+    private func satir(_ secim: KayitListesi.Secim, _ ad: String, _ tutar: Int, _ kuruslu: Bool, renk: Color) -> some View {
+        NavigationLink(value: KayitListesi(ay: ay, secim: secim)) {
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 2).fill(renk).frame(width: 8, height: 26)
                 TutarSatiri(tutar: Bicim.sayi(tutar, kuruslu: kuruslu)) { Text(ad).fontWeight(.medium) }

@@ -1,15 +1,20 @@
 import SwiftUI
 
-enum KayitListesi: Hashable {
-    case kategori(String)
-    case gelir
+/// Hangi ayın hangi kayıtları. Ay burada durur; açılan ekran başka aydan kalma değer kullanamaz.
+struct KayitListesi: Hashable {
+    enum Secim: Hashable {
+        case kategori(String)
+        case gelir
+    }
+
+    let ay: Ay
+    let secim: Secim
 }
 
 /// Ay ekranında dokunulan kategorinin (ya da gelirin) o aydaki kayıtları.
 struct KayitlarView: View {
     @EnvironmentObject private var depo: Depo
     let liste: KayitListesi
-    let ay: Ay
     let sec: (Kayit) -> Void
 
     var body: some View {
@@ -28,7 +33,7 @@ struct KayitlarView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .foregroundStyle(Color.murekkep)
-                    Text(kayitlar.isEmpty ? "Bu ayda kayıt kalmadı." : "\(Bicim.ay(ay)), \(kayitlar.count) kayıt")
+                    Text(kayitlar.isEmpty ? "Bu ayda kayıt kalmadı." : "\(Bicim.ay(liste.ay)), \(kayitlar.count) kayıt")
                         .font(.subheadline)
                         .foregroundStyle(Color.soluk)
                 }
@@ -45,7 +50,7 @@ struct KayitlarView: View {
     }
 
     private var baslik: String {
-        switch liste {
+        switch liste.secim {
         case .kategori(let id): return depo.veri.kategori(id, .gider).ad
         case .gelir: return "Gelir"
         }
@@ -55,8 +60,8 @@ struct KayitlarView: View {
     private var secilenler: [Kayit] {
         depo.veri.kayitlar.enumerated()
             .filter { _, k in
-                guard k.tarih.ayi == ay else { return false }
-                switch liste {
+                guard k.tarih.ayi == liste.ay else { return false }
+                switch liste.secim {
                 case .kategori(let id): return k.tur == .gider && k.kategori == id
                 case .gelir: return k.tur == .gelir
                 }
@@ -67,7 +72,7 @@ struct KayitlarView: View {
 
     private func satir(_ kayit: Kayit) -> some View {
         // Satırın başı not, notu yoksa gelirde kategori, giderde tarih.
-        let kategori = liste == .gelir ? depo.veri.kategori(kayit.kategori, .gelir).ad : nil
+        let kategori = liste.secim == .gelir ? depo.veri.kategori(kayit.kategori, .gelir).ad : nil
         var yazilar = [kayit.not.isEmpty ? nil : kayit.not, kategori, Bicim.gun(kayit.tarih), kayit.nakit ? "nakit" : nil].compactMap { $0 }
         let bas = yazilar.removeFirst()
         return TutarSatiri(tutar: Bicim.tl(kayit.tutar)) {
