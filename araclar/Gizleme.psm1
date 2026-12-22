@@ -75,4 +75,44 @@ function Get-AcikSozcuk([string]$GizliMetin) {
     $gorulen.Values | Sort-Object -Culture 'tr-TR'
 }
 
-Export-ModuleMember -Function ConvertTo-GizliMetin, Get-AcikSozcuk
+function Find-PdfToText {
+    $komut = Get-Command pdftotext.exe -ErrorAction SilentlyContinue
+    if ($komut) { return $komut.Source }
+    foreach ($yol in 'ucrt64', 'mingw64') {
+        $aday = "$env:ProgramFiles\Git\$yol\bin\pdftotext.exe"
+        if (Test-Path $aday) { return $aday }
+    }
+    throw 'pdftotext bulunamadı. Git for Windows kurulu olmalı.'
+}
+
+function ConvertTo-Arguman([string]$Deger) {
+    # Windows komut satırı kuralı: tırnaktan ve sondan önceki ters eğik çizgiler ikilenir.
+    '"' + (($Deger -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
+}
+
+# Gizlenmemiş metin yalnızca bellekte kalır. Durum: Tamam, SifreGerek, YaziYok, Acilmadi
+function Read-PdfMetni([string]$Yol, [string]$Sifre) {
+    $bilgi = New-Object Diagnostics.ProcessStartInfo (Find-PdfToText)
+    $bilgi.Arguments = '-layout -enc UTF-8 '
+    if ($Sifre) { $bilgi.Arguments += '-upw ' + (ConvertTo-Arguman $Sifre) + ' ' }
+    $bilgi.Arguments += (ConvertTo-Arguman $Yol) + ' -'
+    $bilgi.UseShellExecute = $false
+    $bilgi.CreateNoWindow = $true
+    $bilgi.RedirectStandardOutput = $true
+    $bilgi.RedirectStandardError = $true
+    $bilgi.StandardOutputEncoding = [Text.Encoding]::UTF8
+    $surec = [Diagnostics.Process]::Start($bilgi)
+    $hata = $surec.StandardError.ReadToEndAsync()
+    $metin = $surec.StandardOutput.ReadToEnd()
+    $surec.WaitForExit()
+    $durum = 'Tamam'
+    if ($surec.ExitCode -ne 0) {
+        $durum = 'Acilmadi'
+        if ($hata.Result -match 'password') { $durum = 'SifreGerek' }
+        $metin = ''
+    }
+    elseif ([regex]::Matches($metin, '[\p{L}\p{N}]').Count -lt 20) { $durum = 'YaziYok' }
+    @{ Durum = $durum; Metin = $metin }
+}
+
+Export-ModuleMember -Function ConvertTo-GizliMetin, Get-AcikSozcuk, Read-PdfMetni

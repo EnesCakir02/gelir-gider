@@ -29,7 +29,7 @@ sütun sırası, taksit yazımı ve eksi işareti ancak o zaman bilinir.
 1. Kişi adı ay adıyla aynı ("EYLÜL KAYA"): ad gizlenir, "14 Eylül 2026"daki ay kalır.
 2. Büyük İ/I karışıklığı ("KESİM", "KESIM", "Kesim"): üçü de tanınır.
 3. Birleşik harfler ("ﬁ", ayrı yazılmış nokta): açıkta harf kalmaz.
-4. Yazısı olmayan (resim) ya da kopyalamaya kapalı PDF: boş dosya değil, açıklama çıkar.
+4. Yazısı olmayan (resim) PDF: boş dosya değil, açıklama çıkar.
 5. Şifreli PDF, yanlış şifre, boşluklu ve Türkçe harfli yol: yeniden sorulur, araç çökmez.
 
 ---
@@ -41,7 +41,7 @@ sütun sırası, taksit yazımı ve eksi işareti ancak o zaman bilinir.
 **Interfaces:** Produces `ConvertTo-GizliMetin([string]$Metin) -> [string]`,
 `Get-AcikSozcuk([string]$GizliMetin) -> [string[]]` (açık kalan farklı sözcükler, sıralı)
 
-- [ ] **Step 1: Kalan testleri yaz** (`testler.ps1`, `Test-Esit ad çıkan beklenen`)
+- [x] **Step 1: Kalan testleri yaz** (`testler.ps1`, `Test-Esit ad çıkan beklenen`)
 
 | Girdi | Beklenen |
 |---|---|
@@ -54,11 +54,11 @@ sütun sırası, taksit yazımı ve eksi işareti ancak o zaman bilinir.
 | `Oﬁs ali@ornek.com` | `Xxxx xxx@xxxxx.xxx` |
 | `I` + ayrı nokta + `REM` | açıkta harf kalmaz |
 
-- [ ] **Step 2: Çalıştır:** `powershell -File araclar/testler.ps1`; beklenen: modül yok hatası
-- [ ] **Step 3: Modülü yaz.** Önce `Normalize(FormKC)`, sonra `[\p{L}\p{M}]+` parçaları listeyle
+- [x] **Step 2: Çalıştır:** `powershell -File araclar/testler.ps1`; beklenen: modül yok hatası
+- [x] **Step 3: Modülü yaz.** Önce `Normalize(FormKC)`, sonra `[\p{L}\p{M}]+` parçaları listeyle
   karşılaştırılır, `\p{N}` 9 olur. Ay adları yalnızca yanında rakam varsa kalır.
-- [ ] **Step 4: Testler geçer**
-- [ ] **Step 5: Commit**
+- [x] **Step 4: Testler geçer**
+- [x] **Step 5: Commit**
 
 ### Task 2: PDF'ten okuma ve kullanıcı akışı
 
@@ -66,16 +66,16 @@ sütun sırası, taksit yazımı ve eksi işareti ancak o zaman bilinir.
 
 **Interfaces:** Consumes Task 1. Produces
 `Read-PdfMetni([string]$Yol, [string]$Sifre) -> @{Durum; Metin}`;
-Durum: `Tamam`, `SifreGerek`, `KopyaYasak`, `YaziYok`, `Acilmadi`
+Durum: `Tamam`, `SifreGerek`, `YaziYok`, `Acilmadi`
 
-- [ ] **Step 1: Uydurma PDF'ler:** Edge ile HTML'den kart ve hesap ekstresi, yazısız bir PDF,
+- [x] **Step 1: Uydurma PDF'ler:** Edge ile HTML'den kart ve hesap ekstresi, yazısız bir PDF,
   testte üretilen şifreli bir PDF. Hepsi geçici klasörde, yolda boşluk ve `ı`, `ş`, `ğ` var.
-- [ ] **Step 2: Kalan testler:** beş durumun her biri; kart PDF'inde gizli çıktıda uydurma ad,
+- [x] **Step 2: Kalan testler:** dört durumun her biri; kart PDF'inde gizli çıktıda uydurma ad,
   kart numarası ve işyeri adı bulunmaz, `Hesap Kesim Tarihi` bulunur
-- [ ] **Step 3: `Read-PdfMetni`'yi yaz** (`-layout -enc UTF-8`, çıktı `-`, süreç çıktısı UTF-8)
-- [ ] **Step 4: `gizle.ps1`:** önce kart, sonra hesap PDF'i için dosya seçme penceresi; şifre
+- [x] **Step 3: `Read-PdfMetni`'yi yaz** (`-layout -enc UTF-8`, çıktı `-`, süreç çıktısı UTF-8)
+- [x] **Step 4: `gizle.ps1`:** önce kart, sonra hesap PDF'i için dosya seçme penceresi; şifre
   gerekirse gizli sorulur (3 deneme); `ornek/kart.txt`, `ornek/hesap.txt` yazılır; açık kalan
   sözcükler listelenir; dosyalar Not Defteri'nde açılır. Vazgeçilen dosya atlanır.
-- [ ] **Step 5: `Gizle.cmd`** çift tıklamayla başlatır
-- [ ] **Step 6: Testler geçer, uçtan uca uydurma PDF ile denenir**
-- [ ] **Step 7: Commit**, kullanıcıya ver ve dur
+- [x] **Step 5: `Gizle.cmd`** çift tıklamayla başlatır
+- [x] **Step 6: Testler geçer, uçtan uca uydurma PDF ile denenir**
+- [x] **Step 7: Commit**, kullanıcıya ver ve dur

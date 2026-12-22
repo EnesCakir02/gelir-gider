@@ -29,5 +29,40 @@ $ayri = ConvertTo-GizliMetin "KER$([char]0x0049)$([char]0x0307)M $([char]0x0661)
 Test-Esit 'ayrı yazılmış nokta ve yabancı rakam' $ayri 'XXXXX 9'
 Test-Esit 'açık kalanlar' ((Get-AcikSozcuk "Dönem Borcu`nXXXX Xxxx dönem 99 TL") -join ',') 'Borcu,Dönem,TL'
 
+# PDF okuma. Yolda bilerek boşluk ve Türkçe harf var.
+. "$PSScriptRoot\ornek-pdf.ps1"
+$gecici = Join-Path $env:TEMP "gelir gider ığşİ $PID"
+[void](New-Item -ItemType Directory $gecici)
+try {
+    $yazi = 'BT /F1 12 Tf 72 720 Td (Toplam Borcu 1.234,56 TL ALI VELI) Tj ET'
+    [OrnekPdf]::Yaz("$gecici\acik.pdf", $yazi, $null)
+    [OrnekPdf]::Yaz("$gecici\sifreli ekstre.pdf", $yazi, 'gizli "1"\')
+    [OrnekPdf]::Yaz("$gecici\resim.pdf", '72 700 200 50 re f', $null)
+    Set-Content "$gecici\bozuk.pdf" 'bu bir PDF degil'
+
+    $acik = Read-PdfMetni "$gecici\acik.pdf" ''
+    Test-Esit 'açık PDF' $acik.Durum 'Tamam'
+    Test-Esit 'açık PDF metni' $acik.Metin.Trim() 'Toplam Borcu 1.234,56 TL ALI VELI'
+    Test-Esit 'şifresiz deneme' (Read-PdfMetni "$gecici\sifreli ekstre.pdf" '').Durum 'SifreGerek'
+    Test-Esit 'yanlış şifre' (Read-PdfMetni "$gecici\sifreli ekstre.pdf" 'yanlis').Durum 'SifreGerek'
+    $sifreli = Read-PdfMetni "$gecici\sifreli ekstre.pdf" 'gizli "1"\'
+    Test-Esit 'doğru şifre' $sifreli.Durum 'Tamam'
+    Test-Esit 'şifreli PDF metni' $sifreli.Metin.Trim() 'Toplam Borcu 1.234,56 TL ALI VELI'
+    Test-Esit 'yalnızca resim' (Read-PdfMetni "$gecici\resim.pdf" '').Durum 'YaziYok'
+    Test-Esit 'bozuk dosya' (Read-PdfMetni "$gecici\bozuk.pdf" '').Durum 'Acilmadi'
+    Test-Esit 'olmayan dosya' (Read-PdfMetni "$gecici\yok.pdf" '').Durum 'Acilmadi'
+    # Kullanıcı akışı: şifreyi klavye yerine sıradan verir.
+    $global:Sifreler = New-Object Collections.Queue
+    function global:Read-Host { ConvertTo-SecureString $global:Sifreler.Dequeue() -AsPlainText -Force }
+    $akis = @{ Kart = "$gecici\sifreli ekstre.pdf"; Hedef = "$gecici\ornek"; Penceresiz = $true }
+    'yanlis', 'yanlis', 'yanlis' | ForEach-Object { $global:Sifreler.Enqueue($_) }
+    & "$PSScriptRoot\gizle.ps1" @akis 6>$null
+    Test-Esit 'üç yanlış şifrede dosya yazılmaz' (Test-Path "$gecici\ornek\kart.txt") $false
+    'yanlis', 'gizli "1"\' | ForEach-Object { $global:Sifreler.Enqueue($_) }
+    & "$PSScriptRoot\gizle.ps1" @akis 6>$null
+    Test-Esit 'ikinci denemede doğru şifre' (Get-Content -Raw -Encoding UTF8 "$gecici\ornek\kart.txt").Trim().Split("`r")[0] 'Toplam Borcu 9.999,99 TL XXX XXXX'
+    Test-Esit 'seçilmeyen hesap atlanır' (Test-Path "$gecici\ornek\hesap.txt") $false
+} finally { Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue; Remove-Item -Recurse -Force -LiteralPath $gecici }
+
 ""
 if ($script:Kalan) { "$($script:Kalan) test kaldı"; exit 1 } else { 'Hepsi geçti' }
