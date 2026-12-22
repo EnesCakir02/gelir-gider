@@ -65,18 +65,19 @@ try {
     Test-Esit 'yazı tipi bilgisi' (($eb.Teknik -split "`n") -match 'Type1').Count 1
 
     # Akbank kart ekstresinin yapısı: ı İ ş Ş ğ Ğ ayrı bir yazı tipinde, metnin boyuna göre başka kodlarda.
-    # Bazı kodlar (A2, C1) sıradan bir harfin koduyla aynıdır. Ğ 1. yazıda yalnızca adda geçer: şeklinden tanınır.
+    # Bazı kodlar (A2, C1) sıradan bir harfin koduyla aynıdır. 1. yazıda Ğ yalnızca adda, Ş yalnızca "A.Ş." içinde geçer: şeklinden tanınır.
     $ozel = @(@(0xB8, 0xA2, 0xB4, 0xC1, 0x3D, 0xAF), @(0xB7, 0xB9, 0xB6, 0xBA, 0x01, 0xAB))
     $satirlar = @(
         '60|800|0|Kart Numarası', '200|800|0|5400 12** **** 3456', '60|785|0|Dönem Borcu', '200|785|0|6,850.00 TL',
-        '60|770|1|Sayın AYŞE ÇAĞLAR', '60|755|0|Hesap Kesim Tarihi: 14/12/2026',
+        '60|770|1|Sayın AYLA ÇAĞLAR', '60|755|0|Hesap Kesim Tarihi: 14/12/2026',
         '60|700|0|İşlem Tarihi', '150|700|0|Açıklama', '400|700|0|Tutar (TL)',
         '60|680|0|01/12/2026', '150|680|0|Önceki Dönem Hesap Özeti Bakiyesi', '410|680|0|4,000.00',
         '60|670.4|0|02/12/2026', '150|670|0|ÖDEMENİZ İÇİN TEŞEKKÜRLER', '410|670|0|4,000.00(-)',
         '60|660|0|18/11/2026', '150|660|0|YILDIZ ELEKTRONİK (5,100.00 TL) 4/6.taksit', '410|660|0|850.00', '500|660|0|1700.00x2',
         '60|650|0|25/11/2026', '150|650|0|ALIŞVERİŞ MAĞAZASI İSTANBUL', '405|650|0|6,000.00',
         '60|630|0|Genel Toplam', '405|630|0|6,850.00',
-        '60|600|1|Nakit çekim işlemlerinde aylık faiz oranı %3,25 olarak değiştirilmiştir')
+        '60|600|1|Nakit çekim işlemlerinde aylık faiz oranı %3,25 olarak değiştirilmiştir',
+        '60|590|0|SÖZLEŞME DEĞİŞİKLİĞİ', '60|580|1|Akbank T.A.Ş. / Genel')
     [OrnekPdf]::Ekstre("$gecici\akbank.pdf", $satirlar, $ozel)
     $ek = Read-EkstrePdf "$gecici\akbank.pdf"
     $duzMetin = ($ek.Satirlar | ForEach-Object { ($_.Parcalar | ForEach-Object { $_.Metin }) -join '|' }) -join "`n"
@@ -85,8 +86,10 @@ try {
     Test-Esit 'başlık harfleri' ($duzMetin -match '(?m)^İşlem Tarihi\|Açıklama\|Tutar \(TL\)$') $true
     Test-Esit 'büyük harfler' ($duzMetin -match 'ALIŞVERİŞ MAĞAZASI İSTANBUL') $true
     Test-Esit 'ikinci yazı tipi' ($duzMetin -match 'aylık faiz oranı %3,25 olarak değiştirilmiştir') $true
-    Test-Esit 'harf listede yoksa şeklinden' ($duzMetin -match '(?m)^Sayın AYŞE ÇAĞLAR$') $true
+    Test-Esit 'harf listede yoksa şeklinden' ($duzMetin -match '(?m)^Sayın AYLA ÇAĞLAR$') $true
     Test-Esit 'listede olmayan işyeri' ($duzMetin -match 'YILDIZ ELEKTRONİK') $true
+    Test-Esit 'harf olmayan çizgi atılır' ($duzMetin -match '(?m)^SÖZLEŞME DEĞİŞİKLİĞİ$') $true
+    Test-Esit 'tek başına duran harf' ($duzMetin -match 'Akbank T\.A\.Ş\. / Genel') $true
     Test-Esit 'çözülemeyen harf kalmaz' ($duzMetin.Contains('¿')) $false
     Test-Esit 'sütunun yeri' ($ek.Satirlar[0].Parcalar[1].X1) 200
     Test-Esit 'toplam kontrolü' ($ek.Kontrol -join '; ') 'Tutar sütunu: 3 artı, 1 eksi; Genel Toplam = Dönem Borcu: evet; artılar - eksiler = Genel Toplam: evet'
@@ -106,7 +109,7 @@ try {
     & "$PSScriptRoot\gizle.ps1" @akis 6>$null
     $yazilan = Get-Content -Raw -Encoding UTF8 "$gecici\ornek2\kart.txt"
     Test-Esit 'gizli satır' ($yazilan -match '(?m)^s1 y=660\.0 \| 60-110 99/99/9999 \| 150-360 XXXXXX XXXXXXXXXX \(9,999\.99 TL\) 9/9\.taksit \| 410-440 999\.99 \| 500-545 9999\.99x9\r?$') $true
-    Test-Esit 'gizli metinde ad yok' ($yazilan -match 'AYŞE|ÇAĞLAR|YILDIZ|850|3456') $false
+    Test-Esit 'gizli metinde ad yok' ($yazilan -match 'AYLA|ÇAĞLAR|YILDIZ|850|3456') $false
     & "$PSScriptRoot\gizle.ps1" @akis -Hesap $akis.Kart 6>$null
     Test-Esit 'aynı dosya iki kez seçilirse' (Test-Path "$gecici\ornek2\hesap.txt") $false
     Copy-Item "$gecici\akbank.pdf" "$gecici\kopya.pdf"

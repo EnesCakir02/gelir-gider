@@ -58,6 +58,7 @@ public static class OrnekPdf
             for (int i = 0; i <= p[3].Length; i++)
             {
                 int o = i < p[3].Length ? "ıİşŞğĞ".IndexOf(p[3][i]) : -1;
+                if (o == 1 && p[3] == "SÖZLEŞME DEĞİŞİKLİĞİ") sonra.Append("BT /F2 1 Tf 1 0 0 1 " + (x + 10 * i + 5) + " " + y + " Tm <02> Tj ET\n");
                 if (i < p[3].Length && o < 0) { if (parca == "") bas = i; parca += Encoding.GetEncoding(500).GetBytes(p[3].Substring(i, 1))[0].ToString("X2"); continue; }
                 if (parca != "") icerik.Append("BT /F" + f + " 1 Tf 1 0 0 1 " + (x + 10 * bas) + " " + y + " Tm <" + parca + "> Tj ET\n"); parca = "";
                 if (o >= 0) sonra.Append("BT /F2 1 Tf 1 0 0 1 " + (x + 10 * i) + " " + y + " Tm <" + ozel[f][o].ToString("X2") + "> Tj ET\n");
@@ -68,7 +69,7 @@ public static class OrnekPdf
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>" };
         // Harf kutuları: küçük, büyük, sonra ı İ ş Ş ğ Ğ. Biri resim, öbürleri çizgi.
         string[] kutu = { "10 0 0 0 8 5 d1 0 0 8 5 re f", "10 0 0 0 8 7 d1 0 0 8 7 re f", "10 0 d0 0 0 2 5 re f", "10 0 d0 q 2 0 0 9 0 0 cm BI /W 1 /H 1 /IM true ID x EI Q",
-            "10 0 d0 0 0 m 7 5 l 7 -2 l f", "10 0 d0 0 -2 8 9 re f", "10 0 d0 0 -2 7 9 re f", "10 0 d0 0 0 9 9 re f" };
+            "10 0 d0 0 0 m 7 5 l 7 -2 l f", "10 0 d0 0 -2 8 9 re f", "10 0 d0 0 -2 7 9 re f", "10 0 d0 0 0 9 9 re f", "10 0 d0 0 0 8 0.1 re f" };
         var en = new StringBuilder(); for (int i = 0; i < 256; i++) en.Append("10 ");
         for (int f = 0; f < 3; f++)
         {
@@ -78,6 +79,7 @@ public static class OrnekPdf
                 ad.Append("/g" + k + " "); char c = Encoding.GetEncoding(500).GetString(new[] { (byte)k })[0]; int no = -1;
                 if (f < 2) no = "acemnorsuvxz".IndexOf(c) >= 0 ? 0 : c >= 'A' && c <= 'Z' ? 1 : -1;
                 else foreach (var o in ozel) for (int i = 0; i < 6; i++) if (o[i] == k) no = 2 + i;
+                if (f == 2 && k == 2) no = 8;
                 if (no >= 0) cizim.Append("/g" + k + " " + (20 + no) + " 0 R ");
             }
             ic.Add("<< /Type /Font /Subtype /Type3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 10 10] /FirstChar 0 /LastChar 255 /Widths [" + en + "] /Encoding << /Differences [0 " + ad + "] >> /CharProcs << " + cizim + ">> >>");

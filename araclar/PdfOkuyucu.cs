@@ -394,13 +394,24 @@ namespace GelirGider
         {
             foreach (var y in harfler.GroupBy(h => h.Yazi).Where(y => y.Count(h => h.Belirsiz) * 5 >= y.Count()))
                 foreach (var h in y.Where(h => h.C != ' ')) { h.C = '¿'; h.Belirsiz = true; }
+            var satirlar = PdfBelge.Kumele(harfler, 1.5); var boylar = Boylar(harfler); var olcu = new Dictionary<Harf, double[]>(); var cizgi = new HashSet<Harf>();
+            foreach (var satir in satirlar)
+            {
+                var bilinen = satir.Where(x => !x.Belirsiz && boylar.ContainsKey(BoyAnahtari(x))).ToList(); if (bilinen.Count == 0) continue;
+                foreach (var h in satir.Where(h => h.Belirsiz && h.Ust > h.Alt))
+                {
+                    var b = boylar[BoyAnahtari(bilinen.OrderBy(x => Math.Abs(x.X - h.X)).First())]; if (b[0] <= 0) continue;
+                    // O yazı tipinde harf olmayan ince çizgiler de var; onlar atılır.
+                    if (h.Ust - h.Alt < 0.3 * b[0]) cizgi.Add(h); else olcu[h] = b;
+                }
+            }
+            if (cizgi.Count > 0) { harfler.RemoveAll(cizgi.Contains); foreach (var satir in satirlar) satir.RemoveAll(cizgi.Contains); Rapor.Add("atılan çizgi: " + cizgi.Count); }
             var kodlar = harfler.Where(h => h.Belirsiz).GroupBy(h => h.Yazi + ":" + h.Kod).ToDictionary(g => g.Key, g => new Kod { Ad = g.First().Ad, Yer = g.ToList() });
             if (kodlar.Count == 0) return;
             var sozcukler = new List<List<Harf>>();
-            foreach (var satir in PdfBelge.Kumele(harfler, 1.5)) Bol(satir, sozcukler);
+            foreach (var satir in satirlar) Bol(satir, sozcukler);
             sozcukler = sozcukler.Where(s => s.Any(h => h.Belirsiz)).ToList();
-            var boylar = Boylar(harfler);
-            foreach (var s in sozcukler) SekilOyu(s, boylar, kodlar);
+            foreach (var s in sozcukler) SekilOyu(s, olcu, kodlar);
             // Her tur çözülen harfler sonraki turda bilinen sayılır; böylece iki bilinmeyenli sözcükler de çözülür.
             for (int tur = 0; tur < 3; tur++)
             {
@@ -498,14 +509,12 @@ namespace GelirGider
         static string BoyAnahtari(Harf h) { return h.Yazi + ":" + h.Boy.ToString("0.0", CultureInfo.InvariantCulture); }
         static double Orta(IEnumerable<Harf> l) { var u = l.Select(h => h.Ust).OrderBy(x => x).ToList(); return u.Count == 0 ? 0 : u[u.Count / 2]; }
 
-        void SekilOyu(List<Harf> s, Dictionary<string, double[]> boylar, Dictionary<string, Kod> kodlar)
+        void SekilOyu(List<Harf> s, Dictionary<Harf, double[]> olcu, Dictionary<string, Kod> kodlar)
         {
             int bicim = Bicim(s);
             for (int i = 0; i < s.Count; i++)
             {
-                var h = s[i]; if (!h.Belirsiz || h.Ust <= h.Alt) continue;
-                var komsu = s.Where(x => !x.Belirsiz && boylar.ContainsKey(BoyAnahtari(x))).OrderBy(x => Math.Abs(x.X - h.X)).FirstOrDefault(); if (komsu == null) continue;
-                double[] b = boylar[BoyAnahtari(komsu)]; double kucuk = b[0], buyuk = b[1]; if (kucuk <= 0) continue;
+                var h = s[i]; double[] b; if (!olcu.TryGetValue(h, out b)) continue; double kucuk = b[0], buyuk = b[1];
                 var kod = kodlar[h.Yazi + ":" + h.Kod]; bool cengel = h.Alt < -0.15 * kucuk, dar = h.Genis < 0.6 * buyuk; char c;
                 kod.Olcu = string.Format(CultureInfo.InvariantCulture, "alt {0:0.00} üst {1:0.00} en {2:0.00} H {3:0.00}", h.Alt / kucuk, h.Ust / kucuk, h.Genis / kucuk, buyuk / kucuk);
                 if (h.Ust < (kucuk + buyuk) / 2) c = cengel ? 'ş' : 'ı';
