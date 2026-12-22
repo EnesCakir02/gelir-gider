@@ -46,32 +46,52 @@ public static class OrnekPdf
 
 
     // Akbank ekstresi gibi: Type3 yazı tipleri, sıkıştırılmış akışlar, sözlükler nesne akışında.
-    // ozel[n]: n. yazı tipinde "ıİşŞğĞ" harflerinin kodları (0: yok). satir: "x|y|yazı|metin"
+    // ıİşŞğĞ metnin yazı tipinde değil, ayrı bir yazı tipinde (F2) durur ve sayfaya en son basılır.
+    // ozel[n]: n. yazı tipiyle yazılan metnin "ıİşŞğĞ" harflerinin F2'deki kodları. satir: "x|y|yazı|metin"
     public static void Ekstre(string yol, string[] satirlar, int[][] ozel)
     {
-        var icerik = new StringBuilder("q 0.5 0 0 0.5 0 0 cm\n");
+        var tr = System.Globalization.CultureInfo.InvariantCulture; var icerik = new StringBuilder("q 0.5 0 0 0.5 0 0 cm\n"); var sonra = new StringBuilder();
         foreach (var s in satirlar)
         {
-            var p = s.Split(new[] { '|' }, 4); int f = int.Parse(p[2]);
-            icerik.Append("BT /F" + f + " 1 Tf 1 0 0 1 " + (2 * int.Parse(p[0])) + " " + (2 * double.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture)).ToString(System.Globalization.CultureInfo.InvariantCulture) + " Tm <");
-            foreach (char c in p[3]) { int o = "ıİşŞğĞ".IndexOf(c); icerik.Append((o >= 0 ? ozel[f][o] : Encoding.GetEncoding(500).GetBytes(c.ToString())[0]).ToString("X2")); }
-            icerik.Append("> Tj ET\n");
+            var p = s.Split(new[] { '|' }, 4); int f = int.Parse(p[2]), x = 2 * int.Parse(p[0]); var y = (2 * double.Parse(p[1], tr)).ToString(tr);
+            string parca = ""; int bas = 0;
+            for (int i = 0; i <= p[3].Length; i++)
+            {
+                int o = i < p[3].Length ? "ıİşŞğĞ".IndexOf(p[3][i]) : -1;
+                if (i < p[3].Length && o < 0) { if (parca == "") bas = i; parca += Encoding.GetEncoding(500).GetBytes(p[3].Substring(i, 1))[0].ToString("X2"); continue; }
+                if (parca != "") icerik.Append("BT /F" + f + " 1 Tf 1 0 0 1 " + (x + 10 * bas) + " " + y + " Tm <" + parca + "> Tj ET\n"); parca = "";
+                if (o >= 0) sonra.Append("BT /F2 1 Tf 1 0 0 1 " + (x + 10 * i) + " " + y + " Tm <" + ozel[f][o].ToString("X2") + "> Tj ET\n");
+            }
         }
-        icerik.Append("Q");
-        var govde = Sikistir(L1.GetBytes(icerik.ToString()));
-        var ic = new List<string> { "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 /Resources << /Font << /F0 6 0 R /F1 7 0 R >> >> >>",
+        var govde = Sikistir(L1.GetBytes(icerik.ToString() + sonra + "Q"));
+        var ic = new List<string> { "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 /Resources << /Font << /F0 6 0 R /F1 7 0 R /F2 9 0 R >> >> >>",
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>" };
+        // Harf kutuları: küçük, büyük, sonra ı İ ş Ş ğ Ğ. Biri resim, öbürleri çizgi.
+        string[] kutu = { "10 0 0 0 8 5 d1 0 0 8 5 re f", "10 0 0 0 8 7 d1 0 0 8 7 re f", "10 0 d0 0 0 2 5 re f", "10 0 d0 q 2 0 0 9 0 0 cm BI /W 1 /H 1 /IM true ID x EI Q",
+            "10 0 d0 0 0 m 7 5 l 7 -2 l f", "10 0 d0 0 -2 8 9 re f", "10 0 d0 0 -2 7 9 re f", "10 0 d0 0 0 9 9 re f" };
         var en = new StringBuilder(); for (int i = 0; i < 256; i++) en.Append("10 ");
-        var tip = "<< /Type /Font /Subtype /Type3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 10 10] /FirstChar 0 /LastChar 255 /Widths [" + en + "] /Encoding << /Differences [0 /g0] >> /CharProcs << >> >>";
-        ic.Add(tip); ic.Add(tip); int[] no = { 1, 2, 3, 6, 7 };
-        var bas = new StringBuilder(); var gov = new StringBuilder();
-        for (int i = 0; i < ic.Count; i++) { bas.Append(no[i] + " " + gov.Length + " "); gov.Append(ic[i] + "\n"); }
-        var akis = Sikistir(L1.GetBytes(bas.ToString() + gov));
+        for (int f = 0; f < 3; f++)
+        {
+            var ad = new StringBuilder(); var cizim = new StringBuilder();
+            for (int k = 0; k < 256; k++)
+            {
+                ad.Append("/g" + k + " "); char c = Encoding.GetEncoding(500).GetString(new[] { (byte)k })[0]; int no = -1;
+                if (f < 2) no = "acemnorsuvxz".IndexOf(c) >= 0 ? 0 : c >= 'A' && c <= 'Z' ? 1 : -1;
+                else foreach (var o in ozel) for (int i = 0; i < 6; i++) if (o[i] == k) no = 2 + i;
+                if (no >= 0) cizim.Append("/g" + k + " " + (20 + no) + " 0 R ");
+            }
+            ic.Add("<< /Type /Font /Subtype /Type3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 10 10] /FirstChar 0 /LastChar 255 /Widths [" + en + "] /Encoding << /Differences [0 " + ad + "] >> /CharProcs << " + cizim + ">> >>");
+        }
+        int[] nolar = { 1, 2, 3, 6, 7, 9 };
+        var basl = new StringBuilder(); var gov = new StringBuilder();
+        for (int i = 0; i < ic.Count; i++) { basl.Append(nolar[i] + " " + gov.Length + " "); gov.Append(ic[i] + "\n"); }
+        var akis = Sikistir(L1.GetBytes(basl.ToString() + gov));
         using (var d = File.Create(yol))
         {
-            Action<string> y = t => { var b = L1.GetBytes(t); d.Write(b, 0, b.Length); };
-            y("%PDF-1.5\n4 0 obj\n<< /Filter /FlateDecode /Length 8 0 R >>\nstream\r\n"); d.Write(govde, 0, govde.Length); y("\nendstream\nendobj\n8 0 obj\n" + govde.Length + "\nendobj\n");
-            y("5 0 obj\n<< /Type /ObjStm /N " + ic.Count + " /First " + bas.Length + " /Filter [/FlateDecode] /Length " + akis.Length + " >>\nstream\n"); d.Write(akis, 0, akis.Length); y("\nendstream\nendobj\n%%EOF\n");
+            Action<string> yz = t => { var b = L1.GetBytes(t); d.Write(b, 0, b.Length); };
+            yz("%PDF-1.5\n4 0 obj\n<< /Filter /FlateDecode /Length 8 0 R >>\nstream\r\n"); d.Write(govde, 0, govde.Length); yz("\nendstream\nendobj\n8 0 obj\n" + govde.Length + "\nendobj\n");
+            for (int i = 0; i < kutu.Length; i++) yz((20 + i) + " 0 obj\n<< /Length " + kutu[i].Length + " >>\nstream\n" + kutu[i] + "\nendstream\nendobj\n");
+            yz("5 0 obj\n<< /Type /ObjStm /N " + ic.Count + " /First " + basl.Length + " /Filter [/FlateDecode] /Length " + akis.Length + " >>\nstream\n"); d.Write(akis, 0, akis.Length); yz("\nendstream\nendobj\n%%EOF\n");
         }
     }
     static byte[] Sikistir(byte[] b)

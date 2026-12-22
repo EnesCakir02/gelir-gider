@@ -153,7 +153,8 @@ harcanan kısım kiremit rengiyle ve eksi işaretiyle ayrılır. Ayarlar ekranı
   konumlarına göre kurar; GitHub'daki Mac'te üretilen örnek PDF'lerle PDFKit üzerinden denenir.
 - Akbank PDF'inde harfler EBCDIC koduyla durur ve çözme tablosu yoktur; sıradan PDF okuyucular
   anlamsız metin verir. Kodlar 500 sayfasına uyar (önce 1026 sanılmıştı, gizli örnek uymadı). ı, İ, ş, Ş,
-  ğ, Ğ bu sayfada yoktur ve her yazı tipinde başka koddadır; okuyucu bunları bilinen sözcüklerden
+  ğ, Ğ bu sayfada yoktur: ayrı bir yazı tipinden, metnin boyuna göre değişen kodlarla basılır; bazı
+  kodları sıradan harfinkiyle aynıdır. Okuyucu bunları bilinen sözcüklerden ve harfin şeklinden
   çıkarır. Okuyucunun PC'deki ilk örneği `araclar/PdfOkuyucu.cs`; gerçek ekstrede doğrulanınca
   Swift'e taşınır. Telefonda ham kod PDFKit'ten değil CGPDFScanner'dan alınır; 2. adımda ilk
   denenecek şey budur.

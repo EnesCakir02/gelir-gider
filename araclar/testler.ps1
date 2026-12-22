@@ -64,9 +64,9 @@ try {
     Test-Esit 'EBCDIC gizlenir' (((ConvertTo-GizliMetin $eb.Metin).Trim() -split '\s*\n\s*') -join '|') 'Axess Dönem Borcu|99,999.99 TL|HESAP KESİM TARİHİ: 99/99/9999|XXXX XXX XX xxxxxx 9|**** **** **** 9999'
     Test-Esit 'yazı tipi bilgisi' (($eb.Teknik -split "`n") -match 'Type1').Count 1
 
-    # Akbank kart ekstresinin yapısı: iki yazı tipi, ı İ ş Ş ğ Ğ her birinde başka kodda.
-    $ozel = @(@(0x9D, 0xBC, 0x9B, 0xBE, 0xAC, 0xAF), @(0xB7, 0xB7, 0xB6, 0xB9, 0xB4, 0xB5))
-    $ozel[1][1] = 0xB8
+    # Akbank kart ekstresinin yapısı: ı İ ş Ş ğ Ğ ayrı bir yazı tipinde, metnin boyuna göre başka kodlarda.
+    # Bazı kodlar (A2, C1) sıradan bir harfin koduyla aynıdır. Ğ 1. yazıda yalnızca adda geçer: şeklinden tanınır.
+    $ozel = @(@(0xB8, 0xA2, 0xB4, 0xC1, 0x3D, 0xAF), @(0xB7, 0xB9, 0xB6, 0xBA, 0x01, 0xAB))
     $satirlar = @(
         '60|800|0|Kart Numarası', '200|800|0|5400 12** **** 3456', '60|785|0|Dönem Borcu', '200|785|0|6,850.00 TL',
         '60|770|1|Sayın AYŞE ÇAĞLAR', '60|755|0|Hesap Kesim Tarihi: 14/12/2026',
@@ -85,8 +85,17 @@ try {
     Test-Esit 'başlık harfleri' ($duzMetin -match '(?m)^İşlem Tarihi\|Açıklama\|Tutar \(TL\)$') $true
     Test-Esit 'büyük harfler' ($duzMetin -match 'ALIŞVERİŞ MAĞAZASI İSTANBUL') $true
     Test-Esit 'ikinci yazı tipi' ($duzMetin -match 'aylık faiz oranı %3,25 olarak değiştirilmiştir') $true
+    Test-Esit 'harf listede yoksa şeklinden' ($duzMetin -match '(?m)^Sayın AYŞE ÇAĞLAR$') $true
+    Test-Esit 'listede olmayan işyeri' ($duzMetin -match 'YILDIZ ELEKTRONİK') $true
+    Test-Esit 'çözülemeyen harf kalmaz' ($duzMetin.Contains('¿')) $false
     Test-Esit 'sütunun yeri' ($ek.Satirlar[0].Parcalar[1].X1) 200
     Test-Esit 'toplam kontrolü' ($ek.Kontrol -join '; ') 'Tutar sütunu: 3 artı, 1 eksi; Genel Toplam = Dönem Borcu: evet; artılar - eksiler = Genel Toplam: evet'
+    $bozukCizim = [IO.File]::ReadAllBytes("$gecici\akbank.pdf"); $l1 = [Text.Encoding]::GetEncoding(28591)
+    $bozukMetin = $l1.GetString($bozukCizim) -replace '(24 0 obj\n<<) ', '$1 /Filter /FlateDecode ' -replace '(25 0 obj\n<< /Length \d+ >>\nstream\n)10', '$1)('
+    [IO.File]::WriteAllBytes("$gecici\bozukcizim.pdf", $l1.GetBytes($bozukMetin))
+    $bc = Read-EkstrePdf "$gecici\bozukcizim.pdf"
+    Test-Esit 'çizim gerçekten bozuldu' ($bozukMetin.Length - $bozukCizim.Length) 21
+    Test-Esit 'bozuk harf çizimi okumayı durdurmaz' ($bc.Kontrol -join '; ') ($ek.Kontrol -join '; ')
     Test-Esit 'başka düzendeki PDF' (Read-EkstrePdf "$gecici\acik.pdf").Neden 'Akbank düzeni değil'
     [OrnekPdf]::Yaz("$gecici\kilitli.pdf", $yazi, "")
     Test-Esit 'şifre sormayan kilitli PDF' (Read-EkstrePdf "$gecici\kilitli.pdf").Neden 'Akbank düzeni değil, şifreli'

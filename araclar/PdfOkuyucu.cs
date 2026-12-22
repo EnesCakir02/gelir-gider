@@ -1,6 +1,5 @@
 ﻿// Akbank ekstresinin PDF okuyucusu. iPhone'daki okuyucunun ilk örneğidir: aynı kurallar Swift'e taşınır.
-// Harfler Type3 yazı tiplerinde EBCDIC (500) koduyla durur. ı, İ, ş, Ş, ğ, Ğ için ise her yazı tipi
-// kendi kodunu kullanır; bunlar bilinen sözcüklerden çıkarılır (HarfCozucu).
+// Harfler Type3 yazı tiplerinde EBCDIC (500) koduyla durur. ı İ ş Ş ğ Ğ ayrı bir yazı tipindedir (HarfCozucu).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -24,6 +23,8 @@ namespace GelirGider
         public string Yazi;   // yazı tipinin nesne numarası
         public char C;
         public bool Belirsiz; // C henüz bilinmiyor
+        public string Ad;     // yazı tipindeki şekil adı
+        public double Alt, Ust, Genis, Boy; // şeklin taban çizgisine göre yeri; şekil bulunamazsa 0
     }
 
     public sealed class Parca { public double X1, X2; public string Metin; }
@@ -217,7 +218,7 @@ namespace GelirGider
             Calistir(hepsi.ToArray(), kaynak, new double[] { 1, 0, 0, 1, 0, 0 }, sayfa, 0);
         }
 
-        sealed class YaziTipi { public string No; public bool Iki; public int Ilk; public List<double> En; public double Olcek; }
+        sealed class YaziTipi { public string No; public bool Iki; public int Ilk; public List<double> En; public double Olcek, DikeyOlcek; public Dictionary<int, string> Adlar = new Dictionary<int, string>(); public Dictionary<string, object> Cizim, Kaynak; public Dictionary<int, double[]> Kutu = new Dictionary<int, double[]>(); }
         readonly Dictionary<object, YaziTipi> tipler = new Dictionary<object, YaziTipi>();
         YaziTipi Tip(Dictionary<string, object> kaynak, string ad)
         {
@@ -227,9 +228,50 @@ namespace GelirGider
             t = new YaziTipi {
                 No = r != null ? r.No.ToString() : ad, Iki = AdMi(f, "Subtype", "Type0"), Ilk = (int)Sayi(f, "FirstChar", 0),
                 En = en == null ? new List<double>() : en.Select(x => { var y = Coz(x); return y is double ? (double)y : 0; }).ToList(),
-                Olcek = AdMi(f, "Subtype", "Type3") && fm != null ? (double)Coz(fm[0]) : 0.001 };
+                Olcek = AdMi(f, "Subtype", "Type3") && fm != null ? (double)Coz(fm[0]) : 0.001,
+                DikeyOlcek = fm != null && fm.Count > 3 ? (double)Coz(fm[3]) : 0.001, Cizim = Al(f, "CharProcs") as Dictionary<string, object>, Kaynak = Al(f, "Resources") as Dictionary<string, object> ?? kaynak };
+            var fark = Al(Al(f, "Encoding") as Dictionary<string, object>, "Differences") as List<object>; int kod = 0;
+            foreach (var x in fark ?? new List<object>()) { var o = Coz(x); if (o is double) kod = (int)(double)o; else if (o is Ad) t.Adlar[kod++] = ((Ad)o).D; }
             if (t.Iki) Uyarilar.Add("Type0 yazı tipi");
             return tipler[f] = t;
+        }
+
+        // Harfin çizimini kaplayan kutu, yazı tipinin ölçüsüyle: sol, alt, sağ, üst. Çizim yoksa null.
+        double[] Kutu(YaziTipi t, int kod)
+        {
+            double[] k; if (t.Kutu.TryGetValue(kod, out k)) return k;
+            string ad; var a = t.Cizim != null && t.Adlar.TryGetValue(kod, out ad) ? Al(t.Cizim, ad) as Akis : null; if (a == null) return t.Kutu[kod] = null;
+            var v = Ac(a); var c = new Cozumleyici(v, 0, false); var y = new List<object>(); var m = new double[] { 1, 0, 0, 1, 0, 0 }; var yigin = new Stack<double[]>();
+            double[] sinir = { 1e9, 1e9, -1e9, -1e9 }, d1 = null; Func<int, double> S = i => i < y.Count && y[i] is double ? (double)y[i] : 0;
+            Action<double, double> Nokta = (px, py) => {
+                double qx = (px * m[0] + py * m[2] + m[4]) * t.Olcek, qy = (px * m[1] + py * m[3] + m[5]) * t.DikeyOlcek;
+                sinir[0] = Math.Min(sinir[0], qx); sinir[1] = Math.Min(sinir[1], qy); sinir[2] = Math.Max(sinir[2], qx); sinir[3] = Math.Max(sinir[3], qy);
+            };
+            Action Birim = () => { Nokta(0, 0); Nokta(1, 0); Nokta(0, 1); Nokta(1, 1); };
+            for (object o = c.Oku(); o != null; o = c.Oku())
+            {
+                var op = o as Islec; if (op == null) { y.Add(o); continue; }
+                switch (op.D)
+                {
+                    case "d1": d1 = new[] { S(2) * t.Olcek, S(3) * t.DikeyOlcek, S(4) * t.Olcek, S(5) * t.DikeyOlcek }; break;
+                    case "q": yigin.Push(m); break;
+                    case "Q": if (yigin.Count > 0) m = yigin.Pop(); break;
+                    case "cm": m = Carp(new[] { S(0), S(1), S(2), S(3), S(4), S(5) }, m); break;
+                    case "m": case "l": case "c": case "v": case "y": for (int i = 0; i + 1 < y.Count; i += 2) Nokta(S(i), S(i + 1)); break;
+                    case "re": Nokta(S(0), S(1)); Nokta(S(0) + S(2), S(1) + S(3)); break;
+                    case "Do": Birim(); break;
+                    case "ID": Birim(); ResmiAtla(c, v); break;
+                }
+                y.Clear();
+            }
+            if (sinir[2] < sinir[0]) sinir = d1 != null && d1[3] > d1[1] ? d1 : null;
+            return t.Kutu[kod] = sinir;
+        }
+        // Satır içi resmin verisini EI'ye kadar geçer.
+        static void ResmiAtla(Cozumleyici c, byte[] v)
+        {
+            while (c.P + 1 < v.Length && !(v[c.P] == 'E' && v[c.P + 1] == 'I' && (c.P + 2 >= v.Length || v[c.P + 2] <= 32) && v[c.P - 1] <= 32)) c.P++;
+            c.P += 2;
         }
 
         static double[] Carp(double[] a, double[] b)
@@ -257,7 +299,11 @@ namespace GelirGider
                     tm = Carp(new[] { 1, 0, 0, 1, ilerle, 0 }, tm); var son = Carp(tm, g.M);
                     if (Math.Abs(bas[1]) > Math.Abs(bas[0])) { DonukHarf++; continue; }
                     var ch = E500.GetString(new[] { k })[0]; bool bilinen = ch >= ' ' && ch <= '~' || "öÖüÜçÇ".IndexOf(ch) >= 0;
-                    Harfler.Add(new Harf { Sayfa = sayfa, Kod = k, X = bas[4], Y = bas[5], Son = son[4], Yazi = g.F.No, C = bilinen ? ch : '¿', Belirsiz = !bilinen });
+                    var harf = new Harf { Sayfa = sayfa, Kod = k, X = bas[4], Y = bas[5], Son = son[4], Yazi = g.F.No, C = bilinen ? ch : '¿', Belirsiz = !bilinen };
+                    double[] kutu; try { kutu = Kutu(g.F, k); } catch (Exception e) { kutu = g.F.Kutu[k] = null; Uyarilar.Add("şekil okunamadı: " + e.GetType().Name); } double olcek = g.Boy * Math.Sqrt(Math.Abs(tm[0] * tm[3] - tm[1] * tm[2])) * Math.Sqrt(Math.Abs(g.M[0] * g.M[3] - g.M[1] * g.M[2])); harf.Boy = olcek;
+                    if (kutu != null) { harf.Alt = kutu[1] * olcek; harf.Ust = kutu[3] * olcek; harf.Genis = (kutu[2] - kutu[0]) * olcek; }
+                    if (!g.F.Adlar.TryGetValue(k, out harf.Ad)) harf.Ad = "yok";
+                    Harfler.Add(harf);
                 }
             };
             for (object o = c.Oku(); o != null; o = c.Oku())
@@ -293,42 +339,48 @@ namespace GelirGider
                         var m = fm == null ? g.M : Carp(fm.Select(v => (double)Coz(v)).ToArray(), g.M);
                         Calistir(Ac(xo), Al(xo.S, "Resources") as Dictionary<string, object> ?? kaynak, m, sayfa, derinlik + 1);
                         break;
-                    case "ID": // satır içi resim: EI'ye kadar atla
-                        while (c.P + 2 < icerik.Length && !(icerik[c.P] == 'E' && icerik[c.P + 1] == 'I' && icerik[c.P + 2] <= 32 && icerik[c.P - 1] <= 32)) c.P++;
-                        c.P += 2; break;
+                    case "ID": ResmiAtla(c, icerik); break;
                 }
                 y.Clear();
             }
+        }
+
+        // Harfleri yüksekliğine göre satırlara ayırır; satır içinde soldan sağa dizer.
+        public static List<List<Harf>> Kumele(List<Harf> harfler, double yTol)
+        {
+            var kume = new List<List<Harf>>();
+            foreach (var h in harfler.OrderBy(h => h.Sayfa).ThenByDescending(h => h.Y))
+            {
+                var son = kume.Count > 0 ? kume[kume.Count - 1] : null;
+                if (son != null && son[0].Sayfa == h.Sayfa && son[0].Y - h.Y <= yTol) son.Add(h); else kume.Add(new List<Harf> { h });
+            }
+            return kume.Select(k => k.OrderBy(h => h.X).ToList()).ToList();
         }
 
         // Aynı yükseklikteki harfleri satır, aralarında boşluk olanları ayrı parça yapar.
         public List<Satir> Satirlar(double yTol, double aralik)
         {
             var sonuc = new List<Satir>();
-            foreach (var sayfa in Harfler.GroupBy(h => h.Sayfa).OrderBy(s => s.Key))
+            foreach (var k in Kumele(Harfler, yTol))
             {
-                var kume = new List<List<Harf>>();
-                foreach (var h in sayfa.OrderByDescending(h => h.Y))
-                    if (kume.Count > 0 && kume[kume.Count - 1][0].Y - h.Y <= yTol) kume[kume.Count - 1].Add(h); else kume.Add(new List<Harf> { h });
-                foreach (var k in kume)
+                var s = new Satir { Sayfa = k[0].Sayfa, Y = k.Max(h => h.Y) }; var sb = new StringBuilder(); double bas = 0, son = 0;
+                Action bitir = () => { var t = Regex.Replace(sb.ToString(), " +", " ").Trim(); if (t != "") s.Parcalar.Add(new Parca { X1 = bas, X2 = son, Metin = t }); sb.Clear(); };
+                foreach (var h in k)
                 {
-                    var s = new Satir { Sayfa = sayfa.Key, Y = k[0].Y }; var sb = new StringBuilder(); double bas = 0, son = 0;
-                    Action bitir = () => { var t = Regex.Replace(sb.ToString(), " +", " ").Trim(); if (t != "") s.Parcalar.Add(new Parca { X1 = bas, X2 = son, Metin = t }); sb.Clear(); };
-                    foreach (var h in k.OrderBy(h => h.X))
-                    {
-                        if (h.C == ' ') { if (sb.Length > 0) sb.Append(' '); continue; }
-                        if (sb.Length > 0 && h.X - son > aralik) bitir();
-                        if (sb.Length == 0) bas = h.X;
-                        sb.Append(h.C); son = h.Son;
-                    }
-                    bitir(); if (s.Parcalar.Count > 0) sonuc.Add(s);
+                    if (h.C == ' ') { if (sb.Length > 0) sb.Append(' '); continue; }
+                    if (sb.Length > 0 && h.X - son > aralik) bitir();
+                    if (sb.Length == 0) bas = h.X;
+                    sb.Append(h.C); son = h.Son;
                 }
+                bitir(); if (s.Parcalar.Count > 0) sonuc.Add(s);
             }
             return sonuc;
         }
     }
 
-    // Yazı tipine özel kodları bilinen sözcüklerle eşleştirir: "Tutar?" ancak "Tutarı" olabilir.
+    // Akbank ı İ ş Ş ğ Ğ harflerini ayrı bir yazı tipinden basar ve kodları metnin boyuna göre değişir;
+    // bir kısmı sıradan harf koduyla aynıdır. O yazı tipinin her harfi bilinmeyen sayılır ve iki yoldan
+    // bulunur: bilinen sözcükler ("Tutar?" ancak "Tutarı" olabilir) ve harfin şekli (çengel, yükseklik).
     public sealed class HarfCozucu
     {
         static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
@@ -336,79 +388,131 @@ namespace GelirGider
         public readonly List<string> Rapor = new List<string>();
         public HarfCozucu(IEnumerable<string> sozcukler) { sozluk = sozcukler.Select(s => s.ToLower(Tr)).Distinct().ToLookup(s => s.Length); }
 
+        sealed class Kod { public string Ad; public List<Harf> Yer; public Dictionary<char, int> Sozcuk = new Dictionary<char, int>(), Sekil = new Dictionary<char, int>(); public char Karar; public string Olcu = "şekil yok"; }
+
         public void Coz(List<Harf> harfler)
         {
-            var sozcukler = Sozcukler(harfler);
-            var oy = new Dictionary<string, Dictionary<char, int>>(); // "yazı:kod" -> harf -> oy
-            foreach (var s in sozcukler)
+            foreach (var y in harfler.GroupBy(h => h.Yazi).Where(y => y.Count(h => h.Belirsiz) * 5 >= y.Count()))
+                foreach (var h in y.Where(h => h.C != ' ')) { h.C = '¿'; h.Belirsiz = true; }
+            var kodlar = harfler.Where(h => h.Belirsiz).GroupBy(h => h.Yazi + ":" + h.Kod).ToDictionary(g => g.Key, g => new Kod { Ad = g.First().Ad, Yer = g.ToList() });
+            if (kodlar.Count == 0) return;
+            var sozcukler = new List<List<Harf>>();
+            foreach (var satir in PdfBelge.Kumele(harfler, 1.5)) Bol(satir, sozcukler);
+            sozcukler = sozcukler.Where(s => s.Any(h => h.Belirsiz)).ToList();
+            var boylar = Boylar(harfler);
+            foreach (var s in sozcukler) SekilOyu(s, boylar, kodlar);
+            // Her tur çözülen harfler sonraki turda bilinen sayılır; böylece iki bilinmeyenli sözcükler de çözülür.
+            for (int tur = 0; tur < 3; tur++)
             {
-                if (!s.Any(h => h.Belirsiz) || s.Count(h => !h.Belirsiz) < 2) continue;
-                var uyan = sozluk[s.Count].Select(w => Esle(s, w)).Where(e => e != null).ToList();
-                if (uyan.Count == 0 || uyan.Any(e => !e.SequenceEqual(uyan[0]))) continue;
-                for (int i = 0; i < s.Count; i++)
+                foreach (var k in kodlar.Values) k.Sozcuk.Clear();
+                foreach (var s in sozcukler) SozcukOyu(s, kodlar);
+                foreach (var k in kodlar.Values)
                 {
-                    if (!s[i].Belirsiz || uyan[0][i] == '\0') continue;
-                    var k = s[i].Yazi + ":" + s[i].Kod; Dictionary<char, int> d; if (!oy.TryGetValue(k, out d)) oy[k] = d = new Dictionary<char, int>();
-                    int n; d.TryGetValue(uyan[0][i], out n); d[uyan[0][i]] = n + 1;
+                    k.Karar = Sec(k);
+                    foreach (var h in k.Yer) h.C = k.Karar == '\0' ? '¿' : k.Karar;
                 }
             }
-            var karar = new Dictionary<string, char>();
-            foreach (var yazi in oy.SelectMany(o => o.Value.Select(v => new { Yazi = o.Key.Split(':')[0], Anahtar = o.Key, Harf = v.Key, Oy = v.Value })).GroupBy(x => x.Yazi))
+            foreach (var y in kodlar.GroupBy(k => k.Key.Split(':')[0]))
             {
-                var alinan = new HashSet<char>();
-                foreach (var x in yazi.OrderByDescending(x => x.Oy)) if (!karar.ContainsKey(x.Anahtar) && alinan.Add(x.Harf)) karar[x.Anahtar] = x.Harf;
-            }
-            foreach (var yazi in harfler.Where(h => h.Belirsiz).GroupBy(h => h.Yazi).OrderBy(y => y.Key.Length).ThenBy(y => y.Key))
-            {
-                var bilgi = new List<string>();
-                foreach (var kod in yazi.GroupBy(h => h.Kod).OrderBy(k => k.Key))
+                Rapor.Add("yazı " + y.Key + ": " + y.Sum(k => k.Value.Yer.Count) + " yer, " + y.Count() + " kod");
+                foreach (var k in y.OrderBy(k => k.Value.Yer[0].Kod))
                 {
-                    char c; Dictionary<char, int> d; var k = yazi.Key + ":" + kod.Key; string ad = kod.Key.ToString("X2");
-                    if (karar.TryGetValue(k, out c)) { oy.TryGetValue(k, out d); bilgi.Add(ad + "=" + c + " (" + d[c] + "/" + d.Values.Sum() + " oy, " + kod.Count() + " yer)"); }
-                    else
-                    {
-                        // Bu yazı tipinde kanıt yok: öbür yazı tipleri aynı kodda anlaşıyorsa o alınır.
-                        var oteki = karar.Where(x => x.Key.EndsWith(":" + kod.Key)).Select(x => x.Value).Distinct().ToList();
-                        if (oteki.Count == 1) { c = oteki[0]; bilgi.Add(ad + "=" + c + " (tahmin, " + kod.Count() + " yer)"); }
-                        else { bilgi.Add(ad + " çözülemedi (" + kod.Count() + " yer)"); continue; }
-                    }
-                    foreach (var h in kod) { h.C = c; h.Belirsiz = false; }
+                    var v = k.Value; bool kusku = v.Karar == '\0' || v.Sozcuk.Keys.Concat(v.Sekil.Keys).Any(c => c != v.Karar);
+                    Rapor.Add("  " + v.Yer[0].Kod.ToString("X2") + (v.Karar == '\0' ? " ÇÖZÜLEMEDİ" : " = " + v.Karar) + " | " + v.Yer.Count + " yer | sözcük: " + Yaz(v.Sozcuk) + " | şekil: " + Yaz(v.Sekil)
+                        + " | " + v.Olcu + " | ad " + v.Ad + (kusku ? " | " + string.Join(" ", sozcukler.Where(s => s.Any(v.Yer.Contains)).Select(s => Kalip(s, v)).Distinct().Take(6)) : ""));
                 }
-                Rapor.Add("yazı " + yazi.Key + ": " + string.Join(", ", bilgi));
             }
         }
 
-        static List<List<Harf>> Sozcukler(List<Harf> harfler)
+        static string Yaz(Dictionary<char, int> oy) { return oy.Count == 0 ? "-" : string.Join(" ", oy.OrderByDescending(o => o.Value).Select(o => o.Key + "" + o.Value)); }
+        // Rapordaki örnek: sözcüğün harfleri gizli, yalnızca bakılan kodun yeri belli.
+        static string Kalip(List<Harf> s, Kod k) { return string.Concat(s.Select(h => k.Yer.Contains(h) ? "[?]" : h.Belirsiz ? "?" : char.IsUpper(h.C) ? "X" : "x")); }
+
+        static char Sec(Kod k)
         {
-            var l = new List<List<Harf>>(); List<Harf> s = null; Harf once = null;
-            foreach (var h in harfler)
+            char s = Kazanan(k.Sozcuk), b = Kazanan(k.Sekil);
+            if (s == '\0' || s == b) return b;
+            return b == '\0' || k.Sozcuk[s] >= 2 ? s : b;
+        }
+        // En çok oy alan, ancak oyların en az üçte ikisi onunsa.
+        static char Kazanan(Dictionary<char, int> oy)
+        {
+            if (oy.Count == 0) return '\0';
+            var e = oy.OrderByDescending(o => o.Value).First(); return e.Value * 3 >= oy.Values.Sum() * 2 ? e.Key : '\0';
+        }
+        static void Ekle(Dictionary<char, int> oy, char c) { int n; oy.TryGetValue(c, out n); oy[c] = n + 1; }
+
+        static void Bol(List<Harf> satir, List<List<Harf>> sonuc)
+        {
+            List<Harf> s = null; Harf once = null;
+            foreach (var h in satir)
             {
-                bool harfMi = h.Belirsiz || char.IsLetter(h.C);
-                bool bitisik = once != null && once.Yazi == h.Yazi && once.Sayfa == h.Sayfa && Math.Abs(once.Y - h.Y) < 0.5 && Math.Abs(h.X - once.Son) < 1.5;
-                if (!harfMi) s = null; else { if (s == null || !bitisik) l.Add(s = new List<Harf>()); s.Add(h); }
+                if (!h.Belirsiz && !char.IsLetter(h.C)) s = null;
+                else { if (s == null || h.X - once.Son > 1.5) sonuc.Add(s = new List<Harf>()); s.Add(h); }
                 once = h;
             }
-            return l;
         }
 
-        // Sözcük uyarsa belirsiz yerlerin harfleri; büyük/küçük kararsızsa '\0'. Uymazsa null.
-        static char[] Esle(List<Harf> s, string w)
+        // 1: büyük harfli sözcük, 0: küçük, -1: belli değil. İlk harfe bakılmaz.
+        static int Bicim(List<Harf> s)
+        {
+            var ic = s.Skip(1).Where(h => !h.Belirsiz).ToList();
+            return ic.Count == 0 ? -1 : ic.All(h => char.IsUpper(h.C)) ? 1 : ic.All(h => char.IsLower(h.C)) ? 0 : -1;
+        }
+
+        void SozcukOyu(List<Harf> s, Dictionary<string, Kod> kodlar)
+        {
+            int bicim = Bicim(s); if (bicim < 0 || s.Count(h => !h.Belirsiz) < 2) return;
+            var uyan = sozluk[s.Count].Select(w => Esle(s, w, bicim == 1)).Where(e => e != null).ToList(); if (uyan.Count == 0) return;
+            for (int i = 0; i < s.Count; i++)
+                if (s[i].Belirsiz && uyan[0][i] != '\0' && uyan.All(e => e[i] == uyan[0][i])) Ekle(kodlar[s[i].Yazi + ":" + s[i].Kod].Sozcuk, uyan[0][i]);
+        }
+
+        // Sözcük uyarsa bilinmeyen yerlerin harfleri; büyük/küçük kararsızsa '\0'. Uymazsa null.
+        static char[] Esle(List<Harf> s, string w, bool buyuk)
         {
             var o = new char[s.Count];
-            var ic = s.Skip(1).Where(h => !h.Belirsiz).ToList();
-            bool buyuk = ic.Count > 0 && ic.All(h => char.IsUpper(h.C)), kucuk = ic.Count > 0 && ic.All(h => char.IsLower(h.C));
-            if (!buyuk && !kucuk) return null;
             for (int i = 0; i < w.Length; i++)
             {
                 if (!s[i].Belirsiz) { if (char.ToLower(s[i].C, Tr) != w[i]) return null; continue; }
                 bool b = buyuk || i == 0;
-                // I ve i sıradan kodla yazılır; belirsiz olan yalnızca İ ve ı olabilir.
+                // I ve i sıradan kodla yazılır; bilinmeyen yalnızca İ ve ı olabilir.
                 if (w[i] == 'i') { if (!b) return null; o[i] = 'İ'; }
                 else if (w[i] == 'ı') { if (b) return null; o[i] = 'ı'; }
-                else if (w[i] == 'ş' || w[i] == 'ğ') o[i] = buyuk ? char.ToUpper(w[i], Tr) : i == 0 ? '\0' : w[i];
+                else if (w[i] == 'ş' || w[i] == 'ğ') o[i] = buyuk ? char.ToUpper(w[i], Tr) : i == 0 ? (w[i] == 'ş' ? '\0' : 'Ğ') : w[i];
                 else return null;
+                // Önceki turda bulunan harfle çelişen sözcük sayılmaz.
+                if (s[i].C != '¿' && o[i] != '\0' && s[i].C != o[i]) return null;
             }
             return o;
+        }
+
+        // Yazı tipi başına küçük (x) ve büyük (H) harf boyu.
+        static Dictionary<string, double[]> Boylar(List<Harf> harfler)
+        {
+            return harfler.Where(h => !h.Belirsiz && h.Ust > 0).GroupBy(BoyAnahtari).ToDictionary(g => g.Key, g => {
+                double k = Orta(g.Where(h => "acemnorsuvxz".IndexOf(h.C) >= 0)), b = Orta(g.Where(h => "ABDEFHIKLMNPRTUVYZ".IndexOf(h.C) >= 0));
+                return new[] { k > 0 ? k : b * 0.73, b > 0 ? b : k / 0.73 };
+            });
+        }
+        static string BoyAnahtari(Harf h) { return h.Yazi + ":" + h.Boy.ToString("0.0", CultureInfo.InvariantCulture); }
+        static double Orta(IEnumerable<Harf> l) { var u = l.Select(h => h.Ust).OrderBy(x => x).ToList(); return u.Count == 0 ? 0 : u[u.Count / 2]; }
+
+        void SekilOyu(List<Harf> s, Dictionary<string, double[]> boylar, Dictionary<string, Kod> kodlar)
+        {
+            int bicim = Bicim(s);
+            for (int i = 0; i < s.Count; i++)
+            {
+                var h = s[i]; if (!h.Belirsiz || h.Ust <= h.Alt) continue;
+                var komsu = s.Where(x => !x.Belirsiz && boylar.ContainsKey(BoyAnahtari(x))).OrderBy(x => Math.Abs(x.X - h.X)).FirstOrDefault(); if (komsu == null) continue;
+                double[] b = boylar[BoyAnahtari(komsu)]; double kucuk = b[0], buyuk = b[1]; if (kucuk <= 0) continue;
+                var kod = kodlar[h.Yazi + ":" + h.Kod]; bool cengel = h.Alt < -0.15 * kucuk, dar = h.Genis < 0.6 * buyuk; char c;
+                kod.Olcu = string.Format(CultureInfo.InvariantCulture, "alt {0:0.00} üst {1:0.00} en {2:0.00} H {3:0.00}", h.Alt / kucuk, h.Ust / kucuk, h.Genis / kucuk, buyuk / kucuk);
+                if (h.Ust < (kucuk + buyuk) / 2) c = cengel ? 'ş' : 'ı';
+                else if (cengel) c = i == 0 || bicim == 1 ? 'Ş' : bicim == 0 ? 'ğ' : '\0';
+                else c = h.Ust < buyuk * 1.08 ? '\0' : dar ? 'İ' : 'Ğ';
+                if (c != '\0') Ekle(kod.Sekil, c);
+            }
         }
     }
 
