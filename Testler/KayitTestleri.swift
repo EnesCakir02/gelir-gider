@@ -43,6 +43,15 @@ private func tutarTestleri() {
     bekle("yapıştırılan İngilizce", TutarGirisi.duzelt("1,234.56", onceki: ""), "1.234,56")
     bekle("yapıştırılan binlik", TutarGirisi.duzelt("1.234", onceki: ""), "1.234")
     bekle("dolu kutuya yapıştırma", TutarGirisi.duzelt("12.5", onceki: "1.234,56"), "12,5")
+    // Tuşlar çok hızlı gelince kutu daha biçimlenmemiş olur ya da birkaç tuş birden gelir.
+    let hizli: [(yeni: String, onceki: String, beklenen: String)] = [
+        ("1234.567", "", "1.234,56"), ("1234.", "1.234", "1.234,"), ("1234.567", "1.234,56", "1.234,56"),
+        ("123.456", "123,45", "123,45"), ("1.23456", "1.234", "123.456"), ("1.23456", "12.345", "123.456"),
+        ("1.234.5", "1.234", "1.234,5"), ("1.234.567", "1.234,56", "1.234,56"), (".567", "", "0,56"),
+    ]
+    for h in hizli { bekle("hızlı yazım \(h.onceki) > \(h.yeni)", TutarGirisi.duzelt(h.yeni, onceki: h.onceki), h.beklenen) }
+    bekle("ortaya hane eklenir", TutarGirisi.duzelt("1293.456", onceki: "123.456"), "1.293.456")
+    bekle("ortaya ayraç eklenir", TutarGirisi.duzelt("12.3.456", onceki: "123.456"), "12,34")
     bekle("düzgün yazı değişmez", ["", "0", "0,", "12", "1.234", "1.234,5", "1.234.567,89"].allSatisfy { TutarGirisi.duzelt($0, onceki: $0) == $0 }, true)
     bekle("kuruşa çevirme", ["250", "1.234,5", "0,05", "12,", "0", "0,", ""].map(TutarGirisi.kurus), [25_000, 123_450, 5, 1_200, nil, nil, nil])
     bekle("kuruştan yazı", [25_000, 123_450, 5, 100_000_005].map(TutarGirisi.metin), ["250", "1.234,50", "0,05", "1.000.000,05"])

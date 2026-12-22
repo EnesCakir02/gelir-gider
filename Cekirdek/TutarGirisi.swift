@@ -30,23 +30,25 @@ enum TutarGirisi {
 
     private static func kurusAyraci(_ yeni: [Character], _ onceki: [Character]) -> Int? {
         let virgul = yeni.lastIndex(of: ",")
-        let yer = zip(yeni, onceki).prefix { $0 == $1 }.count
-        if yeni.count < onceki.count {
-            // Silme: kalan noktalar binliktir. Değilse üstüne yapıştırılmıştır.
-            let son = zip(yeni.reversed(), onceki.reversed()).prefix { $0 == $1 }.count
-            if yer + son >= yeni.count { return virgul }
+        let bas = zip(yeni, onceki).prefix { $0 == $1 }.count
+        let son = zip(yeni.reversed(), onceki.reversed()).prefix { $0 == $1 }.count
+        if yeni.count < onceki.count, bas + son >= yeni.count {
+            // Silindi: kalan noktalar binliktir.
+            return virgul
         }
-        if yeni.count == onceki.count + 1 {
-            if yeni[yer] == "." || yeni[yer] == ",", Array(yeni[(yer + 1)...]) == Array(onceki[yer...]) {
-                // İkinci ayraç yok sayılır.
-                guard let eski = onceki.firstIndex(of: ",") else { return yer }
-                return eski < yer ? eski : eski + 1
-            }
+        if !onceki.isEmpty, yeni.count >= onceki.count, bas + son >= onceki.count {
+            // Araya eklendi: eskiden duran noktalar binliktir, eklenen ayraç kuruştur; ikinci ayraç yok sayılır.
+            let ek = yeni.count - onceki.count
+            if let eski = onceki.firstIndex(of: ",") { return eski < bas ? eski : eski + ek }
+            return yeni[bas..<(bas + ek)].firstIndex { !$0.isNumber }
         }
+        // Yapıştırıldı ya da tuşlar kutu biçimlenmeden geldi.
         guard let nokta = yeni.lastIndex(of: ".") else { return virgul }
         if let virgul { return max(virgul, nokta) }
-        let tekNokta = yeni.firstIndex(of: ".") == nokta
-        return tekNokta && yeni.count - nokta - 1 < 3 ? nokta : nil
+        if let eski = onceki.firstIndex(of: ","), yeni[..<nokta].filter(\.isNumber) == onceki[..<eski].filter(\.isNumber) { return nokta }
+        let gruplar = yeni.split(separator: ".", omittingEmptySubsequences: false).map(\.count)
+        let binlikler = (1...3).contains(gruplar[0]) && gruplar.dropFirst().dropLast().allSatisfy { $0 == 3 } && gruplar.last! >= 3
+        return binlikler ? nil : nokta
     }
 
     private static func binlik(_ rakamlar: String) -> String {
