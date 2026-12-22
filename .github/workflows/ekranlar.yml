@@ -1,6 +1,6 @@
 name: Ekran görüntüleri
 
-# Simülatörde örnek veriyle her ekranın görüntüsünü alır. Elle başlatılır.
+# Simülatörde örnek veriyle her ekranın görüntüsünü alır, kayıt akışını dokunarak dener. Elle başlatılır.
 on:
   workflow_dispatch:
 
@@ -73,3 +73,27 @@ jobs:
         with:
           name: ekranlar
           path: ekranlar
+
+  akis:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Simülatörü arka planda başlat, projeyi üret
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          devices = [d for r, ds in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in ds if d['name'].startswith('iPhone')]
+          print(devices[0]['udid'])")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+
+      - name: Kayıt akışını dene
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project GelirGider.xcodeproj -scheme GelirGider \
+            -destination "id=$UDID" -derivedDataPath build | grep -E 'error:|Test Case|Executed|TEST|BUILD|failed'

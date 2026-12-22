@@ -1,0 +1,79 @@
+import XCTest
+
+/// Uygulamayı kullanan biri gibi dokunur ve yazar; kayıtlar simülatörün gerçek dosyasına gider.
+final class KayitAkisi: XCTestCase {
+    private let uygulama = XCUIApplication()
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    func testYazKapatAcDuzeltSil() {
+        uygulama.launch()
+        bekle("Henüz kayıt yok")
+        XCTAssertFalse(uygulama.buttons["Sonraki ay"].isEnabled)
+
+        // Eksik kayıt kaydedilmez, neyin eksik olduğu yazar.
+        bas("Elle ekle")
+        bas("Kaydet")
+        bekle("Tutarı yaz.")
+        let tutar = uygulama.textFields["Tutar, lira"]
+        tutar.typeText("1234.567")
+        XCTAssertEqual(tutar.value as? String, "1.234,56")
+        bas("Kaydet")
+        bekle("Bir kategori seç.")
+        bas("Market")
+        bas("Kaydet")
+        bekle("1.234,56 TL harcandı")
+
+        // Uygulama kapanınca kayıt durur.
+        uygulama.terminate()
+        uygulama.launch()
+        bekle("1.234,56 TL harcandı")
+
+        // Geçen aya bakarken eklenen kayıt o aya yazılır.
+        bas("Önceki ay")
+        bekle("Henüz kayıt yok")
+        bas("Elle ekle")
+        bas("Gelir")
+        tutar.tap()
+        tutar.typeText("5000")
+        bas("Maaş")
+        bas("Kaydet")
+        bekle("5.000 TL kaldı")
+        bas("Sonraki ay")
+        bekle("1.234,56 TL harcandı")
+
+        // Düzeltme: sondan dört silince kuruş gider, binlik kayar.
+        basla("Market")
+        basla("\(Calendar(identifier: .gregorian).component(.day, from: Date())) ")
+        tutar.tap()
+        tutar.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
+        XCTAssertEqual(tutar.value as? String, "123")
+        bas("Kaydet")
+        bekle("123,00 TL")
+
+        basla("\(Calendar(identifier: .gregorian).component(.day, from: Date())) ")
+        bas("Kaydı sil")
+        bas("Sil")
+        bekle("Bu ayda kayıt kalmadı.")
+    }
+
+    private func bekle(_ yazi: String, satir: UInt = #line) {
+        let ogeler = uygulama.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", yazi))
+        XCTAssertTrue(ogeler.firstMatch.waitForExistence(timeout: 8), "ekranda yok: \(yazi)", line: satir)
+    }
+
+    private func bas(_ ad: String, satir: UInt = #line) {
+        bas(uygulama.buttons[ad].firstMatch, ad, satir)
+    }
+
+    private func basla(_ bas_: String, satir: UInt = #line) {
+        bas(uygulama.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", bas_)).firstMatch, bas_, satir)
+    }
+
+    private func bas(_ dugme: XCUIElement, _ ad: String, _ satir: UInt) {
+        XCTAssertTrue(dugme.waitForExistence(timeout: 8), "düğme yok: \(ad)", line: satir)
+        dugme.tap()
+    }
+}

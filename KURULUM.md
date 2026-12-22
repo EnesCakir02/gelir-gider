@@ -11,10 +11,16 @@ Su Hatırlatıcı ile aynı yol. iOS 16 veya üstü gerekir.
 Ücretsiz Apple kimliğinde uygulama 7 gün sonra açılmaz; aynı kimlikle yeniden yüklenir.
 Telefonda aynı anda en fazla 3 böyle uygulama durabilir.
 
-## Okuyucu denemesi (0.1)
+Yeni sürümü eskisinin üstüne, aynı Apple kimliğiyle yükle: kayıtların durur. Uygulamayı telefondan
+silersen kayıtlar da silinir.
 
-1. Akbank kart ekstresinin PDF'ini telefona al (Dosyalar'a kaydet).
-2. Uygulamada **Ekstre seç**'e bas ve PDF'i seç. Dosyalar'dan paylaş menüsüyle de gönderebilirsin.
-3. Bak: "Toplam ekstreyle tutuyor" yazıyor mu, işlem sayısı doğru mu, işyeri adları düzgün mü?
+## Ay ekranı ve elle kayıt (0.2)
 
-Bu sürüm hiçbir şey kaydetmez ve internete bağlanmaz. Hesap ekstresi henüz okunmuyor.
+1. **Elle ekle** ile bir gelir (maaş) ve birkaç gider yaz. Kalan, şerit ve liste hemen değişmeli.
+2. Listede bir kategoriye, sonra bir kayda dokun: düzelt, tarihini geçen aya al, birini sil.
+3. Soldaki okla geçen aya geç; tarihi değiştirdiğin kayıt orada olmalı.
+4. Uygulamayı kapatıp yeniden aç: kayıtlar yerinde durmalı.
+
+Kayıtlar yalnızca telefonda durur, iCloud yedeğine girmez ve internete gönderilmez. **Ekstre oku** şimdilik
+yalnızca gösterir; ekstredeki işlemler sonraki sürümde ay hesabına girecek. Yıl ekranı, ayarlar ve yedek
+henüz yok.

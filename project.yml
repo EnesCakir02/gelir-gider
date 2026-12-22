@@ -34,8 +34,24 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  # Simülatörde uygulamaya dokunup yazan testler; IPA'ya girmez.
+  GelirGiderEkranTestleri:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - EkranTestleri
+    dependencies:
+      - target: GelirGider
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gelirgider.app.testler
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   GelirGider:
     build:
       targets:
         GelirGider: all
+    test:
+      targets:
+        - GelirGiderEkranTestleri

@@ -40,21 +40,22 @@ struct AyView: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             ayDugmesi("Önceki ay", "chevron.left") { ay = ay.onceki }
-            ayDugmesi("Sonraki ay", "chevron.right") { ay = ay.sonraki }
-                .disabled(ay >= sonAy)
+            ayDugmesi("Sonraki ay", "chevron.right", kapali: ay >= sonAy) { ay = ay.sonraki }
         }
         .padding(.leading, 20)
         .padding(.trailing, 8)
         .background(Color.zemin)
     }
 
-    private func ayDugmesi(_ ad: String, _ simge: String, bas: @escaping () -> Void) -> some View {
+    private func ayDugmesi(_ ad: String, _ simge: String, kapali: Bool = false, bas: @escaping () -> Void) -> some View {
         Button(action: bas) {
             Image(systemName: simge)
                 .font(.system(size: 19, weight: .semibold))
                 .frame(width: 44, height: 44)
+                .foregroundStyle(kapali ? Color(acik: 0xB3A6C0, koyu: 0x5C4A6E) : Color.murekkep)
                 .contentShape(Rectangle())
         }
+        .disabled(kapali)
         .accessibilityLabel(ad)
     }
 

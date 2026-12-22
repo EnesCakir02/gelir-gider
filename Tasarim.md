@@ -46,7 +46,7 @@ Altta üç sekme: **Ay**, **Yıl**, **Ayarlar**. Rakamlar örnektir.
 ```
 
 - **Ay:** Kalan, gelir, gider ve kategori dağılımı. Kategoriye dokununca o ayın işlemleri
-  açılır. Verinin hangi güne kadar yüklü olduğu hep yazar, çünkü kart ekstresi ay sonunda
+  açılır. Listenin sonundaki "Gelir" satırı gelir kayıtlarını açar. Gelir yazılmamış ayda "kaldı" denmez. Verinin hangi güne kadar yüklü olduğu hep yazar, çünkü kart ekstresi ay sonunda
   değil hesap kesim gününde biter.
 - **Yıl:** 12 ayın gelir ve gideri yan yana, yıl toplamı, aylık ortalama, kategorilerin yıl
   toplamı. Ortalama yalnızca verisi olan aylara bölünür.
