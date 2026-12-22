@@ -66,5 +66,5 @@ Hesap ekstresi bu planda yok: örneği henüz görülmedi. Uygulama kart ekstres
 **Files:** Create `Uygulama/{GelirGiderApp,DenemeView}.swift`, `project.yml`, `.github/workflows/{ipa,ekranlar}.yml`
 
 - [x] Ekstre seç ya da paylaş menüsünden aç, şifre sor, sonucu ve işlemleri göster, hatayı yaz.
-- [ ] Gizli `gelir-gider` deposu; testler ve IPA yeşil; açık, koyu ve büyük yazılı görüntüler incelenir.
+- [x] Gizli `gelir-gider` deposu; testler ve IPA yeşil; açık, koyu ve büyük yazılı görüntüler incelenir.
 - [ ] Kullanıcı kendi ekstresiyle dener.
