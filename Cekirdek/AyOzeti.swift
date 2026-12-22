@@ -1,0 +1,78 @@
+import CoreGraphics
+import Foundation
+
+/// Bir ayın geliri, gideri ve kategorilere dağılımı. Tutarlar kuruştur.
+struct AyOzeti: Equatable {
+    struct Pay: Equatable, Identifiable {
+        let kategori: Kategori
+        let tutar: Int
+        var id: String { kategori.id }
+    }
+
+    let gelir: Int
+    /// Büyükten küçüğe.
+    let giderler: [Pay]
+
+    var gider: Int { giderler.reduce(0) { $0 + $1.tutar } }
+    var kalan: Int { gelir - gider }
+    var bos: Bool { gelir == 0 && giderler.isEmpty }
+    /// Bir tutarda kuruş varsa ekrandaki hepsi kuruşlu yazılır, alt alta hizalı durur.
+    var kurusVar: Bool { gelir % 100 != 0 || giderler.contains { $0.tutar % 100 != 0 } }
+
+    init(_ veri: Veri, _ ay: Ay) {
+        let kayitlar = veri.kayitlar.filter { $0.tarih.ayi == ay }
+        gelir = kayitlar.filter { $0.tur == .gelir }.reduce(0) { $0 + $1.tutar }
+        giderler = Dictionary(grouping: kayitlar.filter { $0.tur == .gider }, by: \.kategori)
+            .map { Pay(kategori: veri.kategori($0, .gider), tutar: $1.reduce(0) { $0 + $1.tutar }) }
+            .sorted { ($1.tutar, $0.kategori.ad) < ($0.tutar, $1.kategori.ad) }
+    }
+}
+
+/// Ayın geliri bir şerittir: harcamalar ondan kesilir, kalan sonda durur.
+struct Dilim: Equatable {
+    enum Cesit: Equatable {
+        /// 0 en büyük; `enCok - 1` "Diğerleri" ile ortak.
+        case harcama(sira: Int)
+        case kalan
+        /// Gelirden fazla harcanan kısım.
+        case asim
+    }
+
+    static let enCok = 5
+
+    let ad: String
+    let tutar: Int
+    let cesit: Cesit
+
+    static func olustur(_ ozet: AyOzeti) -> [Dilim] {
+        var paylar = ozet.giderler.map { (ad: $0.kategori.ad, tutar: $0.tutar) }
+        if paylar.count > enCok {
+            let digerleri = paylar[(enCok - 1)...].reduce(0) { $0 + $1.tutar }
+            paylar = paylar.prefix(enCok - 1) + [(ad: "Diğerleri", tutar: digerleri)]
+        }
+        // Gelir yazılmadıysa aşım da yoktur; harcamalar bütün şeridi doldurur.
+        var yer = ozet.gelir > 0 ? ozet.gelir : ozet.gider
+        var sonuc: [Dilim] = []
+        for (sira, pay) in paylar.enumerated() where yer > 0 {
+            sonuc.append(Dilim(ad: pay.ad, tutar: min(pay.tutar, yer), cesit: .harcama(sira: sira)))
+            yer -= min(pay.tutar, yer)
+        }
+        if ozet.gelir > 0, ozet.kalan != 0 {
+            sonuc.append(ozet.kalan > 0
+                ? Dilim(ad: "Kalan", tutar: ozet.kalan, cesit: .kalan)
+                : Dilim(ad: "Aşım", tutar: -ozet.kalan, cesit: .asim))
+        }
+        return sonuc
+    }
+
+    /// Dilimlerin genişliği. Çok küçük dilim de görünsün diye payı en geniş olandan alınır.
+    static func genislikler(_ dilimler: [Dilim], toplam: CGFloat, bosluk: CGFloat = 2, enAz: CGFloat = 4) -> [CGFloat] {
+        let yer = toplam - bosluk * CGFloat(dilimler.count - 1)
+        let butun = dilimler.reduce(0) { $0 + $1.tutar }
+        guard butun > 0, yer > enAz * CGFloat(dilimler.count) else { return dilimler.map { _ in 0 } }
+        var sonuc = dilimler.map { max(enAz, yer * CGFloat($0.tutar) / CGFloat(butun)) }
+        let genis = sonuc.indices.max { sonuc[$0] < sonuc[$1] }!
+        sonuc[genis] -= sonuc.reduce(0, +) - yer
+        return sonuc
+    }
+}

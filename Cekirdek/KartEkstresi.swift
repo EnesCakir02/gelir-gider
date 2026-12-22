@@ -1,27 +1,6 @@
 import CoreGraphics
 import Foundation
 
-struct Gun: Hashable, Comparable, Codable {
-    let yil: Int
-    let ay: Int
-    let gun: Int
-
-    init(yil: Int, ay: Int, gun: Int) {
-        self.yil = yil
-        self.ay = ay
-        self.gun = gun
-    }
-
-    /// "14/12/2026"
-    init?(_ metin: String) {
-        guard let p = metin.eslesme(#"^(\d{2})/(\d{2})/(\d{4})$"#) else { return nil }
-        self.init(yil: Int(p[3])!, ay: Int(p[2])!, gun: Int(p[1])!)
-        guard (1...12).contains(ay), (1...31).contains(gun) else { return nil }
-    }
-
-    static func < (a: Gun, b: Gun) -> Bool { (a.yil, a.ay, a.gun) < (b.yil, b.ay, b.gun) }
-}
-
 struct Taksit: Equatable {
     let sira: Int
     let adet: Int
@@ -166,16 +145,5 @@ private struct Tutar {
         guard let p = metin.eslesme(#"^(\d{1,3}(?:,\d{3})*\.\d{2})\s*(\(-\)|-)?(?:\s*TL)?$"#),
               let k = Int(p[1].filter(\.isNumber)) else { return nil }
         kurus = p[2].isEmpty ? k : -k
-    }
-}
-
-private extension String {
-    /// Kalıp uyarsa [tamamı, 1. ayraç, 2. ayraç...]; boş kalan ayraç "" olur.
-    func eslesme(_ kalip: String) -> [String]? {
-        guard let ifade = try? NSRegularExpression(pattern: kalip),
-              let m = ifade.firstMatch(in: self, range: NSRange(startIndex..., in: self)) else { return nil }
-        return (0..<m.numberOfRanges).map { i in
-            Range(m.range(at: i), in: self).map { String(self[$0]) } ?? ""
-        }
     }
 }

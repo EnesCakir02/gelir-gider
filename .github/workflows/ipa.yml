@@ -14,9 +14,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Okuyucu testleri
+      - name: Testleri çalıştır
         run: |
-          swiftc Cekirdek/*.swift Testler/main.swift -o "$RUNNER_TEMP/testler"
+          swiftc Cekirdek/*.swift Testler/*.swift -o "$RUNNER_TEMP/testler"
           "$RUNNER_TEMP/testler" Testler/uydurma
 
   ipa:

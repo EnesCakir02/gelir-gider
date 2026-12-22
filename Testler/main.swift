@@ -1,5 +1,5 @@
-// Ekstre okuyucusunun testleri. IPA derlenmeden önce GitHub'da çalışır:
-//   swiftc Cekirdek/*.swift Testler/main.swift -o testler && ./testler Testler/uydurma
+// Uygulamanın testleri. IPA derlenmeden önce GitHub'da çalışır:
+//   swiftc Cekirdek/*.swift Testler/*.swift -o testler && ./testler Testler/uydurma
 // PDF'leri araclar/uydurma.ps1 üretir; içlerindeki her ad ve rakam uydurmadır.
 import CoreGraphics
 import Foundation
@@ -86,6 +86,8 @@ bekle("yanlış şifre", hata { _ = try KartEkstresi.oku(pdf("sifreli.pdf"), sif
 bekle("doğru şifre", hata { _ = try PdfHarfleri.oku(pdf("sifreli.pdf"), sifre: "deneme") }, "hata yok")
 
 bekle("geçersiz tarih", Gun("99/99/9999"), nil)
+
+kayitTestleri()
 
 print(kalan == 0 ? "\nHepsi geçti" : "\n\(kalan) test kaldı")
 exit(kalan == 0 ? 0 : 1)

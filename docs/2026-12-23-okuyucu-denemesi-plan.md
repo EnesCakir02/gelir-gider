@@ -67,4 +67,4 @@ Hesap ekstresi bu planda yok: örneği henüz görülmedi. Uygulama kart ekstres
 
 - [x] Ekstre seç ya da paylaş menüsünden aç, şifre sor, sonucu ve işlemleri göster, hatayı yaz.
 - [x] Gizli `gelir-gider` deposu; testler ve IPA yeşil; açık, koyu ve büyük yazılı görüntüler incelenir.
-- [ ] Kullanıcı kendi ekstresiyle dener.
+- [x] Kullanıcı kendi ekstresiyle dener (23 Aralık 2026: toplam tuttu).
