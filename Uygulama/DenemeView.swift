@@ -197,18 +197,17 @@ private struct SonucView: View {
 }
 
 private struct IslemSatiri: View {
+    @Environment(\.dynamicTypeSize) private var yaziBoyu
     let islem: Islem
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                yazilar.frame(minWidth: 150, maxWidth: .infinity, alignment: .leading)
-                tutar.fixedSize()
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                yazilar
-                tutar
-            }
+        // Tutarlar hep sağda hizalı durur; yalnızca çok büyük yazıda alta iner.
+        let duzen = yaziBoyu.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        duzen {
+            yazilar.frame(maxWidth: .infinity, alignment: .leading)
+            tutar.fixedSize()
         }
         .accessibilityElement(children: .combine)
     }

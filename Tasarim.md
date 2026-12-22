@@ -145,19 +145,17 @@ harcanan kısım kiremit rengiyle ve eksi işaretiyle ayrılır. Ayarlar ekranı
 
 ## Teknik
 
-- Swift ve SwiftUI, iOS 16 ve üstü, dış kütüphane yok. PDF için PDFKit, grafik için Swift Charts.
+- Swift ve SwiftUI, iOS 16 ve üstü, dış kütüphane yok. PDF için CoreGraphics (CGPDFScanner), grafik için Swift Charts.
 - `GelirGider/` klasörü ve ayrı bir gizli GitHub deposu. Derleme, test ve ekran görüntüsü
   akışları `SuHatirlatici`'dan uyarlanır. Klavye ve su uygulamalarına dokunulmaz.
 - Tutarlar kuruş olarak tam sayı tutulur. Kayıtlar tek JSON dosyasında, bölünmeden yazılır.
-- PC'deki araç ile PDFKit yazıyı farklı sırada verebilir. Okuyucu bu yüzden satırları sayfadaki
-  konumlarına göre kurar; GitHub'daki Mac'te üretilen örnek PDF'lerle PDFKit üzerinden denenir.
+- Okuyucu satırları harflerin sayfadaki konumuna göre kurar; GitHub'daki Mac'te uydurma PDF'lerle denenir.
 - Akbank PDF'inde harfler EBCDIC koduyla durur ve çözme tablosu yoktur; sıradan PDF okuyucular
   anlamsız metin verir. Kodlar 500 sayfasına uyar (önce 1026 sanılmıştı, gizli örnek uymadı). ı, İ, ş, Ş,
   ğ, Ğ bu sayfada yoktur: ayrı bir yazı tipinden, metnin boyuna göre değişen kodlarla basılır; bazı
   kodları sıradan harfinkiyle aynıdır. Okuyucu bunları bilinen sözcüklerden ve harfin şeklinden
-  çıkarır. Okuyucunun PC'deki ilk örneği `araclar/PdfOkuyucu.cs`; gerçek ekstrede doğrulanınca
-  Swift'e taşınır. Telefonda ham kod PDFKit'ten değil CGPDFScanner'dan alınır; 2. adımda ilk
-  denenecek şey budur.
+  çıkarır. Okuyucunun PC'deki ilk örneği `araclar/PdfOkuyucu.cs` gerçek kart ekstresinde toplamı
+  tutturdu; `Cekirdek/` içindeki Swift okuyucu aynı kurallarla çalışır ve ham kodu CGPDFScanner'dan alır.
 - Okuma, sınıflandırma ve hesap kuralları ekranlardan ayrı durur, hepsinin testi olur.
 - Ücretsiz Apple hesabında uygulama 7 günde bir yenilenir ve telefonda aynı anda en fazla
   3 böyle uygulama durabilir. Su uygulamasıyla birlikte 2 olur.

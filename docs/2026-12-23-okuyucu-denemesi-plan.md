@@ -45,9 +45,9 @@ Hesap ekstresi bu planda yok: örneği henüz görülmedi. Uygulama kart ekstres
 
 **Files:** Modify `araclar/ornek-pdf.ps1`; Create `araclar/uydurma.ps1`, `Testler/uydurma/{kart,sifreli,baska}.pdf`
 
-- [ ] `OrnekPdf.Ekstre` geçerli dizinli (xref) ve çok sayfalı PDF yazar; `pdftotext` uyarısız açar.
-- [ ] Uydurma kart ekstresi yukarıdaki düzenin ve Review Focus 1-3'ün hepsini içerir.
-- [ ] C# okuyucu aynı PDF'te toplamı tutturur (`testler.ps1`).
+- [x] `OrnekPdf.Ekstre` geçerli dizinli (xref) ve çok sayfalı PDF yazar; `pdftotext` uyarısız açar.
+- [x] Uydurma kart ekstresi yukarıdaki düzenin ve Review Focus 1-3'ün hepsini içerir.
+- [x] C# okuyucu aynı PDF'te toplamı tutturur (`testler.ps1`).
 
 ### Task 2: Swift okuyucu
 
@@ -59,12 +59,12 @@ Hesap ekstresi bu planda yok: örneği henüz görülmedi. Uygulama kart ekstres
 - `KartEkstresi.oku(_ satirlar: [Satir]) throws -> KartEkstresi` (`EkstreHatasi.kartDegil(eksik:)`)
 - `KartEkstresi`: `donemBorcu, genelToplam, oncekiBakiye: Int`, `kesim: Gun`, `islemler: [Islem]`, `tutuyor: Bool`, `fark: Int`
 
-- [ ] Testler: işlem sayısı, toplam, taksit, iade, tarihsiz satır, iki sayfa, Türkçe harfler, şifre, başka PDF.
+- [x] Testler: işlem sayısı, toplam, taksit, iade, tarihsiz satır, iki sayfa, Türkçe harfler, şifre, başka PDF.
 
 ### Task 3: Deneme ekranı ve derleme
 
 **Files:** Create `Uygulama/{GelirGiderApp,DenemeView}.swift`, `project.yml`, `.github/workflows/{ipa,ekranlar}.yml`
 
-- [ ] Ekstre seç ya da paylaş menüsünden aç, şifre sor, sonucu ve işlemleri göster, hatayı yaz.
+- [x] Ekstre seç ya da paylaş menüsünden aç, şifre sor, sonucu ve işlemleri göster, hatayı yaz.
 - [ ] Gizli `gelir-gider` deposu; testler ve IPA yeşil; açık, koyu ve büyük yazılı görüntüler incelenir.
 - [ ] Kullanıcı kendi ekstresiyle dener.
