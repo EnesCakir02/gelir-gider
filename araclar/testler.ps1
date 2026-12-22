@@ -119,6 +119,10 @@ try {
     Test-Esit 'neden çıktıda' ((Get-Content -Encoding UTF8 "$gecici\ornek2\hesap.txt")[0]) 'Yeni okuyucu kullanılmadı: Akbank düzeni değil'
     if ($env:GG_GOSTER) { $yazilan }
 
+    # Telefon testlerinin kullandığı uydurma ekstre bu okuyucuda da tutmalı.
+    $uy = Read-EkstrePdf "$PSScriptRoot\..\Testler\uydurma\kart.pdf"
+    Test-Esit 'uydurma ekstre' ($uy.Kontrol -join '; ') 'Tutar sütunu: 9 artı, 2 eksi; Genel Toplam = Dönem Borcu: evet; artılar - eksiler = Genel Toplam: evet'
+
     # Kullanıcı akışı: şifreyi klavye yerine sıradan verir.
     $global:Sifreler = New-Object Collections.Queue
     function global:Read-Host { ConvertTo-SecureString $global:Sifreler.Dequeue() -AsPlainText -Force }

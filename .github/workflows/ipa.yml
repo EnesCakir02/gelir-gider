@@ -1,0 +1,54 @@
+name: IPA derle
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # İki iş birbirini beklemez; ikisi de yeşil olmadan IPA kullanılmamalı.
+  testler:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Okuyucu testleri
+        run: |
+          swiftc Cekirdek/*.swift Testler/main.swift -o "$RUNNER_TEMP/testler"
+          "$RUNNER_TEMP/testler" Testler/uydurma
+
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode projesini üret
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Uygulamayı derle (imzasız)
+        run: |
+          xcodebuild build -quiet \
+            -project GelirGider.xcodeproj \
+            -scheme GelirGider \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: IPA paketle
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/GelirGider.app Payload/
+          zip -qry GelirGider.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GelirGider
+          path: GelirGider.ipa
+          if-no-files-found: error

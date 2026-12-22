@@ -1,0 +1,59 @@
+name: Ekran görüntüleri
+
+# Simülatörde örnek veriyle her ekranın görüntüsünü alır. Elle başlatılır.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ekranlar:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Simülatörü arka planda başlat, projeyi üret
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          devices = [d for r, ds in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in ds if d['name'].startswith('iPhone')]
+          print(devices[0]['udid'])")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+
+      - name: Simülatör için derle
+        run: |
+          xcodebuild build -quiet \
+            -project GelirGider.xcodeproj -scheme GelirGider \
+            -configuration Debug -sdk iphonesimulator \
+            -destination "id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+
+      - name: Görüntüleri al
+        run: |
+          mkdir ekranlar
+          xcrun simctl bootstatus "$UDID"
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/GelirGider.app
+          shoot() {
+            xcrun simctl ui "$UDID" appearance "$2"
+            xcrun simctl launch --terminate-running-process "$UDID" com.gelirgider.app ${3:+-dosya "$PWD/Testler/uydurma/$3"}
+            sleep "${4:-6}"
+            xcrun simctl io "$UDID" screenshot "ekranlar/$1-$2.png"
+          }
+          shoot bos light "" 15
+          shoot kart light kart.pdf
+          shoot kart dark kart.pdf
+          shoot baska light baska.pdf
+          shoot sifre light sifreli.pdf
+          xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large
+          shoot buyuk light kart.pdf
+          sips -Z 1300 ekranlar/*.png > /dev/null
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ekranlar
+          path: ekranlar

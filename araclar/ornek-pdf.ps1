@@ -47,12 +47,16 @@ public static class OrnekPdf
 
     // Akbank ekstresi gibi: Type3 yazı tipleri, sıkıştırılmış akışlar, sözlükler nesne akışında.
     // ıİşŞğĞ metnin yazı tipinde değil, ayrı bir yazı tipinde (F2) durur ve sayfaya en son basılır.
-    // ozel[n]: n. yazı tipiyle yazılan metnin "ıİşŞğĞ" harflerinin F2'deki kodları. satir: "x|y|yazı|metin"
+    // ozel[n]: n. yazı tipiyle yazılan metnin "ıİşŞğĞ" harflerinin F2'deki kodları.
+    // satir: "x|y|yazı|metin"; "SAYFA" yeni sayfa açar.
     public static void Ekstre(string yol, string[] satirlar, int[][] ozel)
     {
-        var tr = System.Globalization.CultureInfo.InvariantCulture; var icerik = new StringBuilder("q 0.5 0 0 0.5 0 0 cm\n"); var sonra = new StringBuilder();
+        var tr = System.Globalization.CultureInfo.InvariantCulture; var sayfalar = new List<StringBuilder[]>();
         foreach (var s in satirlar)
         {
+            if (sayfalar.Count == 0 || s == "SAYFA") sayfalar.Add(new[] { new StringBuilder("q 0.5 0 0 0.5 0 0 cm\n"), new StringBuilder() });
+            if (s == "SAYFA") continue;
+            var icerik = sayfalar[sayfalar.Count - 1][0]; var sonra = sayfalar[sayfalar.Count - 1][1];
             var p = s.Split(new[] { '|' }, 4); int f = int.Parse(p[2]), x = 2 * int.Parse(p[0]); var y = (2 * double.Parse(p[1], tr)).ToString(tr);
             string parca = ""; int bas = 0;
             for (int i = 0; i <= p[3].Length; i++)
@@ -64,12 +68,20 @@ public static class OrnekPdf
                 if (o >= 0) sonra.Append("BT /F2 1 Tf 1 0 0 1 " + (x + 10 * i) + " " + y + " Tm <" + ozel[f][o].ToString("X2") + "> Tj ET\n");
             }
         }
-        var govde = Sikistir(L1.GetBytes(icerik.ToString() + sonra + "Q"));
-        var ic = new List<string> { "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 /Resources << /Font << /F0 6 0 R /F1 7 0 R /F2 9 0 R >> >> >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>" };
-        // Harf kutuları: küçük, büyük, sonra ı İ ş Ş ğ Ğ. Biri resim, öbürleri çizgi.
+        // Nesneler: 1 katalog, 2 sayfa listesi, 5 nesne akışı, 6 7 9 yazı tipleri, 10 dizin, 20.. harf çizimleri, 30.. sayfalar
+        var duz = new SortedDictionary<int, string>(); var akislar = new SortedDictionary<int, KeyValuePair<string, byte[]>>(); string cocuk = "";
+        for (int i = 0; i < sayfalar.Count; i++)
+        {
+            cocuk += (30 + 2 * i) + " 0 R ";
+            duz[30 + 2 * i] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents " + (31 + 2 * i) + " 0 R >>";
+            akislar[31 + 2 * i] = new KeyValuePair<string, byte[]>("/Filter /FlateDecode ", Sikistir(L1.GetBytes(sayfalar[i][0].ToString() + sayfalar[i][1] + "Q")));
+        }
+        duz[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+        duz[2] = "<< /Type /Pages /Kids [" + cocuk + "] /Count " + sayfalar.Count + " /Resources << /Font << /F0 6 0 R /F1 7 0 R /F2 9 0 R >> >> >>";
+        // Harf kutuları: küçük, büyük, sonra ı İ ş Ş ğ Ğ, en son harf olmayan çizgi. Biri resim, öbürleri çizim.
         string[] kutu = { "10 0 0 0 8 5 d1 0 0 8 5 re f", "10 0 0 0 8 7 d1 0 0 8 7 re f", "10 0 d0 0 0 2 5 re f", "10 0 d0 q 2 0 0 9 0 0 cm BI /W 1 /H 1 /IM true ID x EI Q",
             "10 0 d0 0 0 m 7 5 l 7 -2 l f", "10 0 d0 0 -2 8 9 re f", "10 0 d0 0 -2 7 9 re f", "10 0 d0 0 0 9 9 re f", "10 0 d0 0 0 8 0.1 re f" };
+        for (int i = 0; i < kutu.Length; i++) akislar[20 + i] = new KeyValuePair<string, byte[]>("", L1.GetBytes(kutu[i]));
         var en = new StringBuilder(); for (int i = 0; i < 256; i++) en.Append("10 ");
         for (int f = 0; f < 3; f++)
         {
@@ -82,25 +94,33 @@ public static class OrnekPdf
                 if (f == 2 && k == 2) no = 8;
                 if (no >= 0) cizim.Append("/g" + k + " " + (20 + no) + " 0 R ");
             }
-            ic.Add("<< /Type /Font /Subtype /Type3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 10 10] /FirstChar 0 /LastChar 255 /Widths [" + en + "] /Encoding << /Differences [0 " + ad + "] >> /CharProcs << " + cizim + ">> >>");
+            duz[f == 2 ? 9 : 6 + f] = "<< /Type /Font /Subtype /Type3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 10 10] /FirstChar 0 /LastChar 255 /Widths [" + en + "] /Encoding << /Type /Encoding /Differences [0 " + ad + "] >> /CharProcs << " + cizim + ">> >>";
         }
-        int[] nolar = { 1, 2, 3, 6, 7, 9 };
-        var basl = new StringBuilder(); var gov = new StringBuilder();
-        for (int i = 0; i < ic.Count; i++) { basl.Append(nolar[i] + " " + gov.Length + " "); gov.Append(ic[i] + "\n"); }
-        var akis = Sikistir(L1.GetBytes(basl.ToString() + gov));
-        using (var d = File.Create(yol))
+        var basl = new StringBuilder(); var gov = new StringBuilder(); var icteki = new List<int>();
+        foreach (var n in duz) { icteki.Add(n.Key); basl.Append(n.Key + " " + gov.Length + " "); gov.Append(n.Value + "\n"); }
+        akislar[5] = new KeyValuePair<string, byte[]>("/Type /ObjStm /N " + duz.Count + " /First " + basl.Length + " /Filter [/FlateDecode] ", Sikistir(L1.GetBytes(basl.ToString() + gov)));
+        var d = new MemoryStream(); Action<string> yz = t => { var b = L1.GetBytes(t); d.Write(b, 0, b.Length); }; var yer = new Dictionary<int, long>();
+        yz("%PDF-1.5\n");
+        foreach (var n in akislar)
         {
-            Action<string> yz = t => { var b = L1.GetBytes(t); d.Write(b, 0, b.Length); };
-            yz("%PDF-1.5\n4 0 obj\n<< /Filter /FlateDecode /Length 8 0 R >>\nstream\r\n"); d.Write(govde, 0, govde.Length); yz("\nendstream\nendobj\n8 0 obj\n" + govde.Length + "\nendobj\n");
-            for (int i = 0; i < kutu.Length; i++) yz((20 + i) + " 0 obj\n<< /Length " + kutu[i].Length + " >>\nstream\n" + kutu[i] + "\nendstream\nendobj\n");
-            yz("5 0 obj\n<< /Type /ObjStm /N " + ic.Count + " /First " + basl.Length + " /Filter [/FlateDecode] /Length " + akis.Length + " >>\nstream\n"); d.Write(akis, 0, akis.Length); yz("\nendstream\nendobj\n%%EOF\n");
+            yer[n.Key] = d.Length; yz(n.Key + " 0 obj\n<< " + n.Value.Key + "/Length " + n.Value.Value.Length + " >>\nstream\n"); d.Write(n.Value.Value, 0, n.Value.Value.Length); yz("\nendstream\nendobj\n");
         }
+        long dizinYeri = d.Length; yer[10] = dizinYeri; int adet = 32 + 2 * sayfalar.Count; var dizin = new MemoryStream();
+        for (int n = 0; n < adet; n++)
+        {
+            int tur = yer.ContainsKey(n) ? 1 : icteki.Contains(n) ? 2 : 0; long a = tur == 1 ? yer[n] : tur == 2 ? 5 : 0; int c = tur == 2 ? icteki.IndexOf(n) : tur == 0 ? 65535 : 0;
+            dizin.WriteByte((byte)tur); for (int k = 3; k >= 0; k--) dizin.WriteByte((byte)(a >> (8 * k))); dizin.WriteByte((byte)(c >> 8)); dizin.WriteByte((byte)c);
+        }
+        yz("10 0 obj\n<< /Type /XRef /Size " + adet + " /W [1 4 2] /Root 1 0 R /Length " + dizin.Length + " >>\nstream\n"); d.Write(dizin.ToArray(), 0, (int)dizin.Length);
+        yz("\nendstream\nendobj\nstartxref\n" + dizinYeri + "\n%%EOF\n"); File.WriteAllBytes(yol, d.ToArray());
     }
     static byte[] Sikistir(byte[] b)
     {
         var m = new MemoryStream(); m.WriteByte(0x78); m.WriteByte(0x9C);
         using (var z = new System.IO.Compression.DeflateStream(m, System.IO.Compression.CompressionMode.Compress, true)) z.Write(b, 0, b.Length);
-        m.Write(new byte[4], 0, 4); return m.ToArray();
+        uint s1 = 1, s2 = 0; foreach (var x in b) { s1 = (s1 + x) % 65521; s2 = (s2 + s1) % 65521; }
+        foreach (var x in new[] { s2 >> 8, s2, s1 >> 8, s1 }) m.WriteByte((byte)x);
+        return m.ToArray();
     }
 
     // sifre null: sifresiz.
