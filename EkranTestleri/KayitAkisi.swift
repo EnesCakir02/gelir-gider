@@ -59,9 +59,16 @@ final class KayitAkisi: XCTestCase {
         bekle("Bu ayda kayıt kalmadı.")
     }
 
+    /// Tutmayan adımda ekranda ne olduğu.
+    private var ekran: String {
+        " | ekranda: " + uygulama.debugDescription.split(separator: "\n").filter { $0.contains("label:") }
+            .map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " / ")
+    }
+
     private func bekle(_ yazi: String, satir: UInt = #line) {
         let ogeler = uygulama.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", yazi))
-        XCTAssertTrue(ogeler.firstMatch.waitForExistence(timeout: 8), "ekranda yok: \(yazi)", line: satir)
+        let var_ = ogeler.firstMatch.waitForExistence(timeout: 8)
+        XCTAssertTrue(var_, "ekranda yok: \(yazi)\(var_ ? "" : ekran)", line: satir)
     }
 
     private func bas(_ ad: String, satir: UInt = #line) {
@@ -73,7 +80,8 @@ final class KayitAkisi: XCTestCase {
     }
 
     private func bas(_ dugme: XCUIElement, _ ad: String, _ satir: UInt) {
-        XCTAssertTrue(dugme.waitForExistence(timeout: 8), "düğme yok: \(ad)", line: satir)
+        let var_ = dugme.waitForExistence(timeout: 8)
+        XCTAssertTrue(var_, "düğme yok: \(ad)\(var_ ? "" : ekran)", line: satir)
         dugme.tap()
     }
 }
