@@ -36,7 +36,7 @@ final class Harf {
 /// Akbank harfleri bankanın ana bilgisayar koduyla (EBCDIC 500) yazar ve PDF'e çözme tablosu koymaz.
 enum Ebcdic {
     static let bilinmeyen: Character = "¿"
-    static let tablo: [Character] = Array(#"¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿ ¿¿¿¿¿¿¿ç¿[.<(+!&¿¿¿¿¿¿¿¿¿]$*);^-/¿¿¿¿¿¿Ç¿¿,%_>?¿¿¿¿¿¿¿¿¿`:#@'="¿abcdefghi¿¿¿¿¿¿¿jklmnopqr¿¿¿¿¿¿¿~stuvwxyz¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿|¿¿¿¿{ABCDEFGHI¿¿¿¿¿¿}JKLMNOPQR¿¿¿¿¿¿\¿STUVWXYZ¿¿¿¿¿¿0123456789¿¿¿¿¿¿"#)
+    static let tablo: [Character] = Array(#"¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿ ¿¿¿¿¿¿¿ç¿[.<(+!&¿¿¿¿¿¿¿¿¿]$*);^-/¿¿¿¿¿¿Ç¿¿,%_>?¿¿¿¿¿¿¿¿¿`:#@'="¿abcdefghi¿¿¿¿¿¿¿jklmnopqr¿¿¿¿¿¿¿~stuvwxyz¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿¿|¿¿¿¿{ABCDEFGHI¿¿ö¿¿¿}JKLMNOPQR¿¿ü¿¿¿\¿STUVWXYZ¿¿Ö¿¿¿0123456789¿¿Ü¿¿¿"#)
 }
 
 enum PdfHatasi: Error, Equatable {

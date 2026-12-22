@@ -23,6 +23,7 @@ let klasor = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "Te
 func pdf(_ ad: String) -> Data { (try? Data(contentsOf: klasor.appendingPathComponent(ad))) ?? Data() }
 
 // Harfler ve satırlar
+bekle("harf tablosu", Ebcdic.tablo.filter { $0 != Ebcdic.bilinmeyen }.count, 101)
 var harfler = (try? PdfHarfleri.oku(pdf("kart.pdf"))) ?? []
 bekle("harf sayısı", harfler.count > 1300, true)
 HarfCozucu.coz(&harfler)
