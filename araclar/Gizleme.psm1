@@ -1,4 +1,4 @@
-﻿# Ekstre metnini gizler: listede olmayan her harf X/x, her rakam 9 olur.
+﻿# Ekstre metnini gizler: listede olmayan her harf X/x, her rakam 9, tanınmayan her işaret ? olur.
 # Yeni sözcük eklerken kişi, işyeri ya da yer adı olamayacağından emin ol.
 
 $script:Turkce = [Globalization.CultureInfo]::GetCultureInfo('tr-TR')
@@ -22,6 +22,10 @@ tl try usd eur havale eft fast swift gönderen gönderici alıcı gelen giden ma
 şube şubesi kodu müşteri sayın dekont referans sıra sayfa fiş kanal kanalı mobil internet
 ek asıl başlangıç bitiş açılış kapanış ilk vadesiz vadeli mevduat türü tipi adı soyadı unvanı adres adresi
 otomatik talimat talimatı fatura faturası düzenli transfer virman
+taksidi taksitin işlemin işleminizin tutarındaki teşekkür teşekkürler teşekkür ederiz ödemeleriniz peşinat
+mil kazandığınız harcadığınız devrolan devredilen kartınıza kartınızla dahil hariç anapara
+bilgi bilgileri bilgilendirme önemli lütfen değerli sözleşme kampanya hizmet hizmetleri
+banka bankası bankamız bankacılık kullanım artı eksi yeni eski ay yıl gün
 ve ile için ait arası arasında olan olarak bu
 '@
 
@@ -41,14 +45,20 @@ function New-Kume([string]$Sozcukler) {
 $script:Genel = New-Kume $script:GenelSozcukler
 $script:Ay = New-Kume $script:Aylar
 
+$script:Noktalama = " `r`n`f.,:;/-+*()%&=@#_!<>'`"" + [char]0x20BA + [char]0x2013 + [char]0x2212
+
 function ConvertTo-GizliMetin([string]$Metin) {
     # Birleşik harfleri ayırır, ayrı yazılmış noktaları birleştirir.
     $duz = $Metin.Normalize([Text.NormalizationForm]::FormKC)
     $cikti = New-Object Text.StringBuilder
-    foreach ($m in [regex]::Matches($duz, '[\p{L}\p{M}]+|\p{N}|[^\p{L}\p{M}\p{N}]+')) {
+    foreach ($m in [regex]::Matches($duz, '[\p{L}\p{M}]+|\p{N}|[^\p{L}\p{M}\p{N}]')) {
         $parca = $m.Value
         if ($parca -match '^\p{N}') { [void]$cikti.Append('9'); continue }
-        if ($parca -notmatch '^[\p{L}\p{M}]') { [void]$cikti.Append($parca); continue }
+        if ($parca -notmatch '^[\p{L}\p{M}]') {
+            # Tanınmayan işaret, çözülememiş bir harf olabilir.
+            [void]$cikti.Append($(if ($script:Noktalama.IndexOf([char]$parca) -ge 0) { $parca } else { '?' }))
+            continue
+        }
         $anahtar = Get-Anahtar $parca
         $kalir = $script:Genel.Contains($anahtar)
         if (-not $kalir -and $script:Ay.Contains($anahtar)) {
@@ -73,6 +83,65 @@ function Get-AcikSozcuk([string]$GizliMetin) {
         if ($m.Value -cnotmatch '^[Xx]+$' -and -not $gorulen.ContainsKey($anahtar)) { $gorulen[$anahtar] = $m.Value }
     }
     $gorulen.Values | Sort-Object -Culture 'tr-TR'
+}
+
+# Akbank PDF'inde harfler banka ana bilgisayarının koduyla (EBCDIC 1026) durur ve pdftotext
+# onları çözmeden verir: "Axess" yerine "Á§…¢¢", boşluk yerine "@".
+$script:Ebcdic = [Text.Encoding]::GetEncoding(1026)
+$script:BaytKarsiligi = @{}
+foreach ($b in 0..255) { $script:BaytKarsiligi[[char]$b] = [byte]$b }
+foreach ($b in 0x80..0x9F) {
+    $script:BaytKarsiligi[[Text.Encoding]::GetEncoding(1252).GetString([byte[]]$b)[0]] = [byte]$b
+}
+
+function ConvertFrom-Ebcdic([string]$Satir) {
+    $cikti = New-Object Text.StringBuilder
+    foreach ($h in $Satir.ToCharArray()) {
+        # Boşluk ve sayfa sonu metinden değil, pdftotext'in sayfa düzeninden gelir.
+        if ($h -eq ' ' -or $h -eq "`f" -or -not $script:BaytKarsiligi.ContainsKey($h)) { [void]$cikti.Append($h) }
+        else { [void]$cikti.Append($script:Ebcdic.GetString([byte[]]$script:BaytKarsiligi[$h])) }
+    }
+    $cikti.ToString()
+}
+
+function Measure-GenelSozcuk([string]$Satir) {
+    @([regex]::Matches($Satir, '[\p{L}\p{M}]{2,}') | Where-Object { $script:Genel.Contains((Get-Anahtar $_.Value)) }).Count
+}
+
+# Her satırda hangi okuma daha çok tanıdık sözcük veriyorsa o alınır; eşitse belgenin geneline uyulur.
+function Resolve-HarfKodu([string]$Metin) {
+    $satirlar = foreach ($s in $Metin -split '\r?\n') {
+        $cozuk = ConvertFrom-Ebcdic $s
+        @{ Duz = $s; Cozuk = $cozuk; Fark = (Measure-GenelSozcuk $cozuk) - (Measure-GenelSozcuk $s) }
+    }
+    $genelFark = ($satirlar | ForEach-Object { $_.Fark } | Measure-Object -Sum).Sum
+    $sayi = 0
+    $sonuc = foreach ($s in $satirlar) {
+        $fark = if ($s.Fark) { $s.Fark } else { $genelFark }
+        if ($fark -gt 0) { $sayi++; $s.Cozuk } else { $s.Duz }
+    }
+    @{ Metin = $sonuc -join "`r`n"; EbcdicSatir = $sayi; Satir = @($satirlar).Count }
+}
+
+# Okuyucuyu yazmak için gereken yazı tipi bilgisi. Yalnızca buradaki sabit adlar sayılır.
+function Get-PdfTeknik([string]$Yol) {
+    $latin = [Text.Encoding]::GetEncoding(28591)
+    $ham = $latin.GetString([IO.File]::ReadAllBytes($Yol))
+    $hepsi = New-Object Text.StringBuilder $ham
+    foreach ($m in [regex]::Matches($ham, '/ObjStm\b[^>]*>>\s*stream\r?\n')) {
+        try {
+            $bas = $m.Index + $m.Length + 2
+            $bayt = $latin.GetBytes($ham.Substring($bas, $ham.IndexOf('endstream', $bas) - $bas))
+            $akis = New-Object IO.Compression.DeflateStream ((New-Object IO.MemoryStream (, $bayt)), [IO.Compression.CompressionMode]::Decompress)
+            [void]$hepsi.Append((New-Object IO.StreamReader $akis, $latin).ReadToEnd())
+        } catch { }
+    }
+    $metin = $hepsi.ToString()
+    foreach ($ad in 'Type0', 'Type1', 'Type1C', 'Type3', 'TrueType', 'CIDFontType0', 'CIDFontType2', 'ToUnicode',
+        'Differences', 'WinAnsiEncoding', 'MacRomanEncoding', 'Identity-H', 'FontFile', 'FontFile2', 'FontFile3', 'Encrypt', 'ObjStm') {
+        $n = [regex]::Matches($metin, "/$ad\b(?!-)").Count
+        if ($n) { "${ad}: $n" }
+    }
 }
 
 function Find-PdfToText {
@@ -106,13 +175,19 @@ function Read-PdfMetni([string]$Yol, [string]$Sifre) {
     $metin = $surec.StandardOutput.ReadToEnd()
     $surec.WaitForExit()
     $durum = 'Tamam'
+    $teknik = ''
     if ($surec.ExitCode -ne 0) {
         $durum = 'Acilmadi'
         if ($hata.Result -match 'password') { $durum = 'SifreGerek' }
         $metin = ''
     }
-    elseif ([regex]::Matches($metin, '[\p{L}\p{N}]').Count -lt 20) { $durum = 'YaziYok' }
-    @{ Durum = $durum; Metin = $metin }
+    else {
+        $kod = Resolve-HarfKodu $metin
+        $metin = $kod.Metin
+        $teknik = (@("EBCDIC satır: $($kod.EbcdicSatir) / $($kod.Satir)") + @(Get-PdfTeknik $Yol)) -join "`n"
+        if ([regex]::Matches($metin, '[\p{L}\p{N}]').Count -lt 20) { $durum = 'YaziYok' }
+    }
+    @{ Durum = $durum; Metin = $metin; Teknik = $teknik }
 }
 
 Export-ModuleMember -Function ConvertTo-GizliMetin, Get-AcikSozcuk, Read-PdfMetni

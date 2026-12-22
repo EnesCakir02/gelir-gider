@@ -33,6 +33,7 @@ function Convert-Ekstre([string]$Ad, [string]$Yol) {
     $gizli = ConvertTo-GizliMetin $sonuc.Metin
     $acik = (Get-AcikSozcuk $gizli) -join ', '
     $gizli = $gizli -replace "`f", "`r`n===== SAYFA SONU =====`r`n"
+    $gizli = "$($sonuc.Teknik -replace "`n", ", ")`r`n`r`n$gizli"
     [void](New-Item -ItemType Directory -Force $Hedef)
     $dosya = Join-Path (Resolve-Path $Hedef) "$Ad.txt"
     [IO.File]::WriteAllText($dosya, $gizli, (New-Object Text.UTF8Encoding $true))

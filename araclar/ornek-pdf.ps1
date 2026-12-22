@@ -27,8 +27,25 @@ public static class OrnekPdf
     static byte[] Ilk(byte[] b, int n) { var o = new byte[n]; Array.Copy(b, o, n); return o; }
     static string Hex(byte[] b) { return "<" + BitConverter.ToString(b).Replace("-", "") + ">"; }
 
+    static string HamKodlama()
+    {
+        var sb = new StringBuilder("/Encoding << /Type /Encoding /Differences [1");
+        for (int i = 1; i < 256; i++) sb.Append(" /g" + i);
+        sb.Append("] >> /FirstChar 1 /LastChar 255 /Widths [");
+        for (int i = 1; i < 256; i++) sb.Append("600 ");
+        return sb + "] ";
+    }
+
+    // Metni EBCDIC (1026) kodlariyla yazar.
+    public static string Ebcdic(string metin)
+    {
+        var sb = new StringBuilder("<");
+        foreach (var b in Encoding.GetEncoding(1026).GetBytes(metin)) sb.Append(b.ToString("X2"));
+        return sb + ">";
+    }
+
     // sifre null: sifresiz.
-    public static void Yaz(string yol, string icerik, string sifre)
+    public static void Yaz(string yol, string icerik, string sifre, bool hamKod = false)
     {
         var govde = L1.GetBytes(icerik); const int izin = -4; string ek = ""; var id = Ilk(Md5(govde), 16);
         if (sifre != null)
@@ -43,7 +60,7 @@ public static class OrnekPdf
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
             "<< /Length " + govde.Length + " >>\nstream\n" + L1.GetString(govde) + "\nendstream",
-            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>" };
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica " + (hamKod ? HamKodlama() : "") + ">>" };
         var sb = new StringBuilder("%PDF-1.4\n"); var yer = new List<int>();
         for (int i = 0; i < nesneler.Count; i++) { yer.Add(sb.Length); sb.Append((i + 1) + " 0 obj\n" + nesneler[i] + "\nendobj\n"); }
         int x = sb.Length; sb.Append("xref\n0 6\n0000000000 65535 f \n");

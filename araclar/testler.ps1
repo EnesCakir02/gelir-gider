@@ -22,6 +22,8 @@ Import-Module "$PSScriptRoot\Gizleme.psm1" -Force -DisableNameChecking
     @('sözcük içindeki genel sözcük', 'KARTAL PARASIZ', 'XXXXXX XXXXXXX'),
     @('IBAN', 'TR12 0004 6000', 'XX99 9999 9999'),
     @('eksi işareti ve boşluklar kalır', 'İade    -450,00', 'İade    -999,99'),
+    @('listede olmayan işaretler gizlenir', "¢£ § ÷ ¶ $([char]0x0085)$([char]0x0091)$([char]0x00AD)$([char]0x200D)5", '?? ? ? ? ????9'),
+    @('bilinen noktalama kalır', '(12/11/2026) %5 *A* "b" a+b=c;', '(99/99/9999) %9 *X* "x" x+x=x;'),
     @('boş metin', '', '')
 ) | ForEach-Object { Test-Esit $_[0] (ConvertTo-GizliMetin $_[1]) $_[2] }
 
@@ -51,6 +53,17 @@ try {
     Test-Esit 'yalnızca resim' (Read-PdfMetni "$gecici\resim.pdf" '').Durum 'YaziYok'
     Test-Esit 'bozuk dosya' (Read-PdfMetni "$gecici\bozuk.pdf" '').Durum 'Acilmadi'
     Test-Esit 'olmayan dosya' (Read-PdfMetni "$gecici\yok.pdf" '').Durum 'Acilmadi'
+    # Akbank PDF'i: harfler EBCDIC (1026) koduyla, sayfa düzeni boşluklarıyla karışık gelir.
+    $satirlar = 'Axess Dönem Borcu', '12,747.50 TL', 'HESAP KESİM TARİHİ: 17/07/2026', 'ŞULE ÇAĞ ĞÜ ıiöüçş 7', '**** **** **** 7417'
+    $icerik = 'BT /F1 10 Tf 60 750 Td '
+    foreach ($s in $satirlar) { $icerik += [OrnekPdf]::Ebcdic($s) + ' Tj 0 -20 Td ' }
+    [OrnekPdf]::Yaz("$gecici\ebcdic.pdf", "$icerik ET", $null, $true)
+    $eb = Read-PdfMetni "$gecici\ebcdic.pdf" ''
+    Test-Esit 'EBCDIC PDF açılır' $eb.Durum 'Tamam'
+    Test-Esit 'EBCDIC çözülür' (($eb.Metin.Trim() -split '\s*\n\s*') -join '|') ($satirlar -join '|')
+    Test-Esit 'EBCDIC gizlenir' (((ConvertTo-GizliMetin $eb.Metin).Trim() -split '\s*\n\s*') -join '|') 'Axess Dönem Borcu|99,999.99 TL|HESAP KESİM TARİHİ: 99/99/9999|XXXX XXX XX xxxxxx 9|**** **** **** 9999'
+    Test-Esit 'yazı tipi bilgisi' (($eb.Teknik -split "`n") -match 'Type1').Count 1
+
     # Kullanıcı akışı: şifreyi klavye yerine sıradan verir.
     $global:Sifreler = New-Object Collections.Queue
     function global:Read-Host { ConvertTo-SecureString $global:Sifreler.Dequeue() -AsPlainText -Force }
@@ -60,7 +73,7 @@ try {
     Test-Esit 'üç yanlış şifrede dosya yazılmaz' (Test-Path "$gecici\ornek\kart.txt") $false
     'yanlis', 'gizli "1"\' | ForEach-Object { $global:Sifreler.Enqueue($_) }
     & "$PSScriptRoot\gizle.ps1" @akis 6>$null
-    Test-Esit 'ikinci denemede doğru şifre' (Get-Content -Raw -Encoding UTF8 "$gecici\ornek\kart.txt").Trim().Split("`r")[0] 'Toplam Borcu 9.999,99 TL XXX XXXX'
+    Test-Esit 'ikinci denemede doğru şifre' (Get-Content -Encoding UTF8 "$gecici\ornek\kart.txt")[2].Trim() 'Toplam Borcu 9.999,99 TL XXX XXXX'
     Test-Esit 'seçilmeyen hesap atlanır' (Test-Path "$gecici\ornek\hesap.txt") $false
 } finally { Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue; Remove-Item -Recurse -Force -LiteralPath $gecici }
 

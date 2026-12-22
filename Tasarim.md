@@ -129,7 +129,8 @@ Eğlence, Nakit, Banka ücretleri, Diğer; gelir için Maaş, Ek gelir, Diğer.
 Akbank'ın PDF düzeni açık kaynaklarda yok; okuyucu gerçek örneğe bakılarak yazılacak.
 
 - Bilgisayarında çalışan bir araç PDF'teki yazıyı çıkarır. Yalnızca listedeki genel sözcükler
-  ("Dönem Borcu", "Hesap Kesim Tarihi" gibi) kalır; diğer harfler X, bütün rakamlar 9 olur.
+  ("Dönem Borcu", "Hesap Kesim Tarihi" gibi) kalır; diğer harfler X, bütün rakamlar 9,
+  tanınmayan her işaret ? olur.
 - Aracı sen çalıştırırsın, PDF şifresini de sen girersin. Çıkan metne önce sen bakarsın;
   onaylamadan Claude açmaz. PDF'in kendisini Claude hiç açmaz.
 - GitHub'daki gizli depoya yalnızca uydurma rakamlı test örnekleri girer.
@@ -150,6 +151,9 @@ harcanan kısım kiremit rengiyle ve eksi işaretiyle ayrılır. Ayarlar ekranı
 - Tutarlar kuruş olarak tam sayı tutulur. Kayıtlar tek JSON dosyasında, bölünmeden yazılır.
 - PC'deki araç ile PDFKit yazıyı farklı sırada verebilir. Okuyucu bu yüzden satırları sayfadaki
   konumlarına göre kurar; GitHub'daki Mac'te üretilen örnek PDF'lerle PDFKit üzerinden denenir.
+- Akbank PDF'inde harfler EBCDIC (kod sayfası 1026) koduyla durur ve çözme tablosu yoktur; sıradan
+  PDF okuyucular anlamsız metin verir. Okuyucu ham kodu kendi 1026 tablosuyla çözer. PDFKit ham kodu
+  bozuyorsa sayfa içeriği CGPDFScanner ile okunur; bu, 2. adımda ilk denenecek şeydir.
 - Okuma, sınıflandırma ve hesap kuralları ekranlardan ayrı durur, hepsinin testi olur.
 - Ücretsiz Apple hesabında uygulama 7 günde bir yenilenir ve telefonda aynı anda en fazla
   3 böyle uygulama durabilir. Su uygulamasıyla birlikte 2 olur.
