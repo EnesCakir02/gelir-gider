@@ -4,52 +4,115 @@ import SwiftUI
 struct GelirGiderApp: App {
     var body: some Scene {
         WindowGroup {
-            DenemeView()
+            KokView(depo: Self.depo())
                 .environment(\.locale, Bicim.tr)
                 .tint(Color.murekkep)
         }
     }
-}
 
-extension Color {
-    static let zemin = Color(acik: 0xECE8F1, koyu: 0x1C1226)
-    static let yuzey = Color(acik: 0xFAF8FC, koyu: 0x2A1D37)
-    static let murekkep = Color(acik: 0x2C1A3B, koyu: 0xF1ECF6)
-    static let soluk = Color(acik: 0x65557A, koyu: 0xB9A9CB)
-    static let safran = Color(acik: 0xF4A81D, koyu: 0xF4A81D)
-    static let kiremit = Color(acik: 0xB3311B, koyu: 0xFF9A82)
-
-    init(acik: UInt32, koyu: UInt32) {
-        self.init(uiColor: UIColor { ozellik in
-            let renk = ozellik.userInterfaceStyle == .dark ? koyu : acik
-            return UIColor(
-                red: CGFloat(renk >> 16 & 0xFF) / 255, green: CGFloat(renk >> 8 & 0xFF) / 255,
-                blue: CGFloat(renk & 0xFF) / 255, alpha: 1
-            )
-        })
+    private static func depo() -> Depo {
+        #if DEBUG
+        if let ornek = UserDefaults.standard.string(forKey: "ornek") { return Ornek.depo(ornek) }
+        #endif
+        let destek = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return Depo(klasor: destek.appendingPathComponent("Kayitlar"))
     }
 }
 
-enum Bicim {
-    static let tr = Locale(identifier: "tr_TR")
+/// Ay ekranının üstünde açılan pencereler.
+enum Pencere: Identifiable {
+    case ekle(Gun)
+    case duzenle(Kayit)
+    case ekstre(URL?)
 
-    private static let para: NumberFormatter = {
-        let f = NumberFormatter()
-        f.locale = tr
-        f.numberStyle = .decimal
-        f.minimumFractionDigits = 2
-        f.maximumFractionDigits = 2
-        return f
-    }()
+    var id: String {
+        switch self {
+        case .ekle: return "ekle"
+        case .duzenle(let kayit): return kayit.id.uuidString
+        case .ekstre(let url): return "ekstre \(url?.absoluteString ?? "")"
+        }
+    }
+}
 
-    /// Kuruşu "1.234,56 TL" diye yazar.
-    static func tl(_ kurus: Int) -> String {
-        let sayi = para.string(from: NSDecimalNumber(value: abs(kurus)).multiplying(byPowerOf10: -2)) ?? ""
-        return (kurus < 0 ? "−" : "") + sayi + " TL"
+struct KokView: View {
+    @StateObject private var depo: Depo
+    @Environment(\.scenePhase) private var sahne
+    @State private var bugun = Gun.bugun
+    @State private var ay = Gun.bugun.ayi
+    @State private var yol: [KayitListesi] = []
+    @State private var pencere: Pencere?
+
+    init(depo: @autoclosure @escaping () -> Depo) {
+        _depo = StateObject(wrappedValue: depo())
     }
 
-    static func gun(_ g: Gun) -> String {
-        let aylar = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
-        return "\(g.gun) \(aylar[g.ay - 1]) \(g.yil)"
+    var body: some View {
+        icerik
+            .environmentObject(depo)
+            .sheet(item: $pencere) { pencere in
+                Group {
+                    switch pencere {
+                    case .ekle(let gun): KayitFormu(gun: gun, bitti: kaydedildi)
+                    case .duzenle(let kayit): KayitFormu(eski: kayit, bitti: kaydedildi)
+                    case .ekstre(let url): EkstreView(ilk: url)
+                    }
+                }
+                .environmentObject(depo)
+            }
+            .onOpenURL { pencere = .ekstre($0) }
+            .onChange(of: sahne) { yeni in
+                if yeni == .active { oneGeldi() }
+            }
+            #if DEBUG
+            .onAppear(perform: ornekEkran)
+            #endif
     }
+
+    @ViewBuilder
+    private var icerik: some View {
+        switch depo.durum {
+        case .hazir:
+            NavigationStack(path: $yol) {
+                AyView(ay: $ay, bugun: bugun) { pencere = $0 }
+                    .navigationDestination(for: KayitListesi.self) { liste in
+                        KayitlarView(liste: liste, ay: ay) { pencere = .duzenle($0) }
+                    }
+            }
+        case .okunamadi:
+            Bilgi(baslik: "Kayıtlar açılamadı", yazi: "Kayıtların duruyor ama şu anda okunamıyor. Telefonun kilidi açıkken yeniden dene.", dugme: "Yeniden dene") { depo.yukle() }
+        case .bozuk:
+            Bilgi(baslik: "Kayıt dosyası bozulmuş", yazi: "Kayıtların durduğu dosya okunamıyor. Boş başlarsan bu dosya silinmez, telefonda ayrı durur.", dugme: "Boş başla") { depo.bosBasla() }
+        case .yeniSurum:
+            Bilgi(baslik: "Uygulama eski kaldı", yazi: "Kayıtlarını uygulamanın daha yeni bir sürümü yazmış. Yeni sürümü yükleyince açılırlar; kayıtların duruyor.", dugme: "Yeniden dene") { depo.yukle() }
+        }
+    }
+
+    private func kaydedildi(_ kayitAyi: Ay?) {
+        pencere = nil
+        guard let kayitAyi, kayitAyi != ay else { return }
+        yol = []
+        ay = kayitAyi
+    }
+
+    /// Uygulama günlerce açık kalmış olabilir.
+    private func oneGeldi() {
+        if depo.durum == .okunamadi { depo.yukle() }
+        let yeni = Gun.bugun
+        if ay == bugun.ayi { ay = yeni.ayi }
+        bugun = yeni
+    }
+
+    #if DEBUG
+    /// Ekran görüntüleri için: -ekran form | duzenle | kategori | gelir | ekstre
+    private func ornekEkran() {
+        switch UserDefaults.standard.string(forKey: "ekran") {
+        case "form": pencere = .ekle(bugun)
+        case "duzenle": pencere = depo.veri.kayitlar.first { $0.nakit }.map(Pencere.duzenle)
+        case "kategori": yol = [.kategori("market")]
+        case "gelir": yol = [.gelir]
+        case "ekstre": pencere = .ekstre(UserDefaults.standard.string(forKey: "dosya").map { URL(fileURLWithPath: $0) })
+        default: break
+        }
+    }
+    #endif
 }

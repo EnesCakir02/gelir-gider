@@ -1,8 +1,10 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Okuyucu denemesi: kart ekstresini açar, işlemleri ve toplam kontrolünü gösterir. Hiçbir şey saklamaz.
-struct DenemeView: View {
+/// Kart ekstresini açar, işlemleri ve toplam kontrolünü gösterir. Hiçbir şey saklamaz.
+struct EkstreView: View {
+    let ilk: URL?
+    @Environment(\.dismiss) private var kapat
     private enum Durum {
         case bos
         case okunuyor
@@ -24,18 +26,21 @@ struct DenemeView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.zemin.ignoresSafeArea())
                 .foregroundStyle(Color.murekkep)
-                .navigationTitle("Gelir Gider")
+                .navigationTitle("Ekstre")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    if case .okundu = durum {
-                        Button("Başka ekstre") { secici = true }
+                    ToolbarItem(placement: .cancellationAction) { Button("Kapat") { kapat() } }
+                    ToolbarItem(placement: .primaryAction) {
+                        if case .okundu = durum { Button("Başka ekstre") { secici = true } }
                     }
                 }
         }
         .fileImporter(isPresented: $secici, allowedContentTypes: [.pdf]) { sonuc in
             if case .success(let url) = sonuc { ac(url) }
         }
-        .onOpenURL(perform: ac)
+        .onAppear {
+            if case .bos = durum, let ilk { ac(ilk) }
+        }
         .alert(sifreYanlis ? "Şifre tutmadı" : "Bu PDF şifreli", isPresented: $sifreSor) {
             SecureField("Şifre", text: $sifre)
             Button("Aç") { if let bekleyen { oku(bekleyen, sifre: sifre) } }
@@ -47,23 +52,17 @@ struct DenemeView: View {
         } message: {
             Text("Bankanın bu PDF için verdiği şifreyi yaz. Şifre saklanmaz.")
         }
-        #if DEBUG
-        .onAppear {
-            // Ekran görüntüleri için: -dosya /yol/kart.pdf
-            if let yol = UserDefaults.standard.string(forKey: "dosya") { ac(URL(fileURLWithPath: yol)) }
-        }
-        #endif
     }
 
     @ViewBuilder
     private var icerik: some View {
         switch durum {
         case .bos:
-            Karsilama(baslik: "Kart ekstreni aç", yazi: "Akbank kart ekstrenin PDF'ini seç. Okuyucunun bulduğu işlemleri ekstreyle karşılaştır.\n\nBu deneme sürümü hiçbir şey kaydetmez. Ekstre telefonda okunur, hiçbir yere gönderilmez.", dugme: "Ekstre seç") { secici = true }
+            Bilgi(baslik: "Kart ekstreni aç", yazi: "Akbank kart ekstrenin PDF'ini seç. Okuyucunun bulduğu işlemleri ekstreyle karşılaştır.\n\nBu sürüm ekstreyi yalnızca okur; işlemler ay hesabına henüz girmez. Hiçbir yere gönderilmez.", dugme: "Ekstre seç") { secici = true }
         case .okunuyor:
             ProgressView("Okunuyor")
         case .okunamadi(let neden):
-            Karsilama(baslik: "Bu PDF okunamadı", yazi: neden, dugme: "Başka PDF seç") { secici = true }
+            Bilgi(baslik: "Bu PDF okunamadı", yazi: neden, dugme: "Başka PDF seç") { secici = true }
         case .okundu(let ekstre):
             SonucView(ekstre: ekstre)
         }
@@ -107,32 +106,6 @@ struct DenemeView: View {
             return "Akbank kart ekstresine benzemiyor. Bulunamayan: \(eksik.joined(separator: ", ")).\n\nHesap ekstresi bu sürümde henüz okunmuyor."
         default:
             return "Dosya bozuk ya da PDF değil."
-        }
-    }
-}
-
-private struct Karsilama: View {
-    let baslik: String
-    let yazi: String
-    let dugme: String
-    let sec: () -> Void
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(baslik).font(.largeTitle.weight(.heavy))
-                Text(yazi).foregroundStyle(Color.soluk)
-                Button(action: sec) {
-                    Text(dugme)
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .foregroundStyle(Color.zemin)
-                        .background(Color.murekkep, in: RoundedRectangle(cornerRadius: 6))
-                }
-                .padding(.top, 8)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
         }
     }
 }
@@ -197,30 +170,15 @@ private struct SonucView: View {
 }
 
 private struct IslemSatiri: View {
-    @Environment(\.dynamicTypeSize) private var yaziBoyu
     let islem: Islem
 
     var body: some View {
-        // Tutarlar hep sağda hizalı durur; yalnızca çok büyük yazıda alta iner.
-        let duzen = yaziBoyu.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-        duzen {
-            yazilar.frame(maxWidth: .infinity, alignment: .leading)
-            tutar.fixedSize()
+        TutarSatiri(tutar: Bicim.tl(islem.tutar)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(islem.aciklama)
+                Text(ayrinti).font(.footnote).foregroundStyle(Color.soluk)
+            }
         }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var yazilar: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(islem.aciklama)
-            Text(ayrinti).font(.footnote).foregroundStyle(Color.soluk)
-        }
-    }
-
-    private var tutar: some View {
-        Text(Bicim.tl(islem.tutar)).monospacedDigit().fontWeight(.semibold)
     }
 
     private var ayrinti: String {

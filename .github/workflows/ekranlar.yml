@@ -37,19 +37,35 @@ jobs:
           mkdir ekranlar
           xcrun simctl bootstatus "$UDID"
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/GelirGider.app
+          # shoot <görüntü adı> <light|dark> <uygulamaya verilecek seçenekler...>
           shoot() {
-            xcrun simctl ui "$UDID" appearance "$2"
-            xcrun simctl launch --terminate-running-process "$UDID" com.gelirgider.app ${3:+-dosya "$PWD/Testler/uydurma/$3"}
-            sleep "${4:-6}"
-            xcrun simctl io "$UDID" screenshot "ekranlar/$1-$2.png"
+            local ad="$1" tema="$2"; shift 2
+            xcrun simctl ui "$UDID" appearance "$tema"
+            xcrun simctl launch --terminate-running-process "$UDID" com.gelirgider.app "$@"
+            sleep "${BEKLE:-5}"
+            xcrun simctl io "$UDID" screenshot "ekranlar/$ad-$tema.png"
           }
-          shoot bos light "" 15
-          shoot kart light kart.pdf
-          shoot kart dark kart.pdf
-          shoot baska light baska.pdf
-          shoot sifre light sifreli.pdf
+          PDF="$PWD/Testler/uydurma"
+          BEKLE=15 shoot ay-bos light -ornek bos
+          shoot ay-dolu light -ornek dolu
+          shoot ay-dolu dark -ornek dolu
+          shoot ay-asim light -ornek asim
+          shoot ay-asim dark -ornek asim
+          shoot ay-gelirsiz light -ornek gelirsiz
+          shoot ay-kurus light -ornek kurus
+          shoot bozuk light -ornek bozuk
+          shoot form light -ornek dolu -ekran form
+          shoot duzenle light -ornek dolu -ekran duzenle
+          shoot duzenle dark -ornek dolu -ekran duzenle
+          shoot kategori light -ornek dolu -ekran kategori
+          shoot gelir dark -ornek dolu -ekran gelir
+          shoot ekstre light -ornek bos -ekran ekstre
+          shoot kart light -ornek bos -ekran ekstre -dosya "$PDF/kart.pdf"
+          shoot sifre dark -ornek bos -ekran ekstre -dosya "$PDF/sifreli.pdf"
           xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large
-          shoot buyuk light kart.pdf
+          shoot buyuk-ay light -ornek kurus
+          shoot buyuk-duzenle light -ornek dolu -ekran duzenle
+          shoot buyuk-kategori light -ornek dolu -ekran kategori
           sips -Z 1300 ekranlar/*.png > /dev/null
 
       - uses: actions/upload-artifact@v4
