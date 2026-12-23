@@ -6,7 +6,7 @@
 dağılımını gösterir; kayıtlar düzeltilip silinebilir.
 
 **Architecture:** `Cekirdek/` ekrandan bağımsız: `Veri` (kayıt ve kategoriler), `VeriDosyasi` (tek JSON,
-bölünmeden yazma), `AyOzeti` (hesap), `TutarGirisi` (yazarken biçimleme). `Uygulama/Depo` tek
+bölünmeden yazma), `AyOzeti` (hesap), `TutarGirisi` (yazarken biçimleme). `Depo` tek
 veri kaynağıdır; dosyaya yazamadığı değişikliği ekranda da göstermez.
 
 **Tech Stack:** Swift 5, SwiftUI, iOS 16. Dış kütüphane yok; yazı tipi SF'nin geniş kesimi
@@ -52,14 +52,14 @@ veri kaynağıdır; dosyaya yazamadığı değişikliği ekranda da göstermez.
 - `Kayit(id, tur: .gelir/.gider, tutar, kategori, tarih, not, nakit)`, `Veri(surum, kategoriler, kayitlar)`
 - `VeriDosyasi(klasor:)`: `oku() throws -> Veri?`, `yaz(_:) throws`, `kenaraAl() throws`; `VeriHatasi.bozuk, .yeniSurum`
 - `AyOzeti(veri, ay)`: `gelir, gider, kalan, kategoriler: [Pay]`, `dilimler: [Dilim]`
-- `TutarGirisi.duzelt(_ yeni: String, onceki: String) -> String`, `.kurus(_:) -> Int?`
+- `TutarGirisi.degistir(_ metin:, _ aralik:, _ ek:) -> (metin, imlec)`, `.kurus(_:) -> Int?`, `.metin(_:)`
 
-- [ ] Kalan testler, sonra kod; GitHub'daki Mac'te yeşil.
+- [x] Kalan testler, sonra kod; GitHub'daki Mac'te yeşil.
 
 ### Task 2: Ekranlar
 
-**Files:** Create `Uygulama/{Gorunum,Depo,AyView,Serit,KayitFormu,KategoriView}.swift`; Rename `DenemeView.swift` → `EkstreView.swift`
+**Files:** Create `Uygulama/{Gorunum,AyView,Serit,KayitFormu,TutarKutusu,KayitlarView,Ornekler}.swift`, `Cekirdek/Depo.swift`, `EkranTestleri/KayitAkisi.swift`; Rename `DenemeView.swift` → `EkstreView.swift`
 
-- [ ] Ay ekranı, form (ekle, düzenle, sil), kategori kayıtları, okunamayan dosya ekranı.
-- [ ] Görüntüler: dolu, aşım, gelirsiz, boş, form, kategori; açık, koyu, büyük yazı.
+- [x] Ay ekranı, form (ekle, düzenle, sil), kategori kayıtları, okunamayan dosya ekranı.
+- [x] Görüntüler: dolu, aşım, gelirsiz, boş, form, kategori; açık, koyu, büyük yazı.
 - [ ] Kullanıcı telefonda dener.
