@@ -24,35 +24,46 @@ private func takvimTestleri() {
 
 private func tutarTestleri() {
     /// Tuş tuş yazar; "⌫" sondan siler.
-    func yaz(_ tuslar: String, _ ilk: String = "") -> String {
-        tuslar.reduce(ilk) { TutarGirisi.duzelt($1 == "⌫" ? String($0.dropLast()) : $0 + String($1), onceki: $0) }
+    func yaz(_ tuslar: String) -> String {
+        tuslar.reduce("") { metin, tus in
+            let son = metin.count
+            return tus == "⌫" ? TutarGirisi.degistir(metin, max(0, son - 1)..<son, "").metin : TutarGirisi.degistir(metin, son..<son, String(tus)).metin
+        }
     }
     bekle("binlik nokta", yaz("1234567"), "1.234.567")
     bekle("virgülle kuruş", yaz("1234,56"), "1.234,56")
     bekle("İngilizce tuş takımı", yaz("1234.56"), "1.234,56")
-    bekle("üçüncü kuruş hanesi yazılmaz", yaz("12,567"), "12,56")
+    bekle("binlikte nokta tuşu", yaz("123.456"), "123,45")
+    bekle("üçüncü kuruş hanesi yazılmaz", yaz("1234.567"), "1.234,56")
     bekle("ikinci ayraç yazılmaz", yaz("12,5,"), "12,5")
     bekle("ikinci ayraç nokta", yaz("12,5."), "12,5")
     bekle("silince binlik kayar", yaz("1234⌫"), "123")
     bekle("kuruş silinir", yaz("1234,5⌫⌫"), "1.234")
-    bekle("hepsi silinir", yaz("12⌫⌫"), "")
+    bekle("hepsi silinir", yaz("12⌫⌫⌫"), "")
     bekle("baştaki sıfır", yaz("05"), "5")
     bekle("sıfır lira kuruş", yaz(",5"), "0,5")
+    bekle("sıfırla başlayan kuruş", yaz("0,05"), "0,05")
     bekle("çok uzun tutar", yaz("12345678901"), "123.456.789")
-    bekle("yapıştırılan Türkçe", TutarGirisi.duzelt("1.234,56 TL", onceki: ""), "1.234,56")
-    bekle("yapıştırılan İngilizce", TutarGirisi.duzelt("1,234.56", onceki: ""), "1.234,56")
-    bekle("yapıştırılan binlik", TutarGirisi.duzelt("1.234", onceki: ""), "1.234")
-    bekle("dolu kutuya yapıştırma", TutarGirisi.duzelt("12.5", onceki: "1.234,56"), "12,5")
-    // Tuşlar çok hızlı gelince kutu daha biçimlenmemiş olur ya da birkaç tuş birden gelir.
-    let hizli: [(yeni: String, onceki: String, beklenen: String)] = [
-        ("1234.567", "", "1.234,56"), ("1234.", "1.234", "1.234,"), ("1234.567", "1.234,56", "1.234,56"),
-        ("123.456", "123,45", "123,45"), ("1.23456", "1.234", "123.456"), ("1.23456", "12.345", "123.456"),
-        ("1.234.5", "1.234", "1.234,5"), ("1.234.567", "1.234,56", "1.234,56"), (".567", "", "0,56"),
-    ]
-    for h in hizli { bekle("hızlı yazım \(h.onceki) > \(h.yeni)", TutarGirisi.duzelt(h.yeni, onceki: h.onceki), h.beklenen) }
-    bekle("ortaya hane eklenir", TutarGirisi.duzelt("1293.456", onceki: "123.456"), "1.293.456")
-    bekle("ortaya ayraç eklenir", TutarGirisi.duzelt("12.3.456", onceki: "123.456"), "12,34")
-    bekle("düzgün yazı değişmez", ["", "0", "0,", "12", "1.234", "1.234,5", "1.234.567,89"].allSatisfy { TutarGirisi.duzelt($0, onceki: $0) == $0 }, true)
+
+    /// Kutudaki yazının tamamının üstüne yapıştırır.
+    func yapistir(_ ek: String, _ ustune: String = "") -> String { TutarGirisi.degistir(ustune, 0..<ustune.count, ek).metin }
+    let yapistirilanlar = ["1.234,56 TL": "1.234,56", "1,234.56": "1.234,56", "1.234": "1.234", "1.234.567": "1.234.567", "1,234,567": "1.234.567",
+                           "12.5": "12,5", "1234.56": "1.234,56", "1234": "1.234", "abc": ""]
+    for (ek, beklenen) in yapistirilanlar.sorted(by: { $0.key < $1.key }) { bekle("yapıştırma \(ek)", yapistir(ek), beklenen) }
+    bekle("dolu kutuya yapıştırma", yapistir("12.5", "1.234,56"), "12,5")
+
+    /// "|" imlecin yeri.
+    func duzelt(_ metin: String, _ aralik: Range<Int>, _ ek: String) -> String {
+        let s = TutarGirisi.degistir(metin, aralik, ek)
+        return String(s.metin.prefix(s.imlec)) + "|" + String(s.metin.dropFirst(s.imlec))
+    }
+    bekle("ortaya hane", duzelt("1.234", 1..<1, "5"), "15.|234")
+    bekle("sona hane", duzelt("123", 3..<3, "4"), "1.234|")
+    bekle("binlik noktayı silme", duzelt("1.234", 1..<2, ""), "|234")
+    bekle("ortadan silme", duzelt("12.345", 0..<1, ""), "|2.345")
+    bekle("ortaya kuruş ayracı", duzelt("123.456", 2..<2, ","), "12,|34")
+    bekle("kuruşun ortasına hane", duzelt("12,56", 3..<3, "7"), "12,7|5")
+    bekle("dolu tutara hane girmez", duzelt("123.456.789", 1..<1, "0"), "1|23.456.789")
     bekle("kuruşa çevirme", ["250", "1.234,5", "0,05", "12,", "0", "0,", ""].map(TutarGirisi.kurus), [25_000, 123_450, 5, 1_200, nil, nil, nil])
     bekle("kuruştan yazı", [25_000, 123_450, 5, 100_000_005].map(TutarGirisi.metin), ["250", "1.234,50", "0,05", "1.000.000,05"])
 }

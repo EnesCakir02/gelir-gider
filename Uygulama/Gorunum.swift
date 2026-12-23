@@ -10,13 +10,19 @@ extension Color {
     static let kiremit = Color(acik: 0xB3311B, koyu: 0xFF9A82)
 
     init(acik: UInt32, koyu: UInt32) {
-        self.init(uiColor: UIColor { ozellik in
+        self.init(uiColor: UIColor(acik: acik, koyu: koyu))
+    }
+}
+
+extension UIColor {
+    convenience init(acik: UInt32, koyu: UInt32) {
+        self.init { ozellik in
             let renk = ozellik.userInterfaceStyle == .dark ? koyu : acik
             return UIColor(
                 red: CGFloat(renk >> 16 & 0xFF) / 255, green: CGFloat(renk >> 8 & 0xFF) / 255,
                 blue: CGFloat(renk & 0xFF) / 255, alpha: 1
             )
-        })
+        }
     }
 }
 

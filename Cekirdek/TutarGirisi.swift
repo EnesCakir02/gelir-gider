@@ -1,17 +1,36 @@
 import Foundation
 
-/// Tutar kutusu: yazarken "1234,5" → "1.234,5".
+/// Tutar kutusu: yazarken "1234,5" → "1.234,5". Kutudaki yazıda nokta hep binlik, virgül hep kuruştur.
 enum TutarGirisi {
     private static let enCokHane = 9
 
-    /// `onceki` kutunun son düzgün hâlidir; "."nın binlik mi kuruş ayracı mı olduğu onunla anlaşılır.
-    static func duzelt(_ yeni: String, onceki: String) -> String {
-        let harfler = Array(yeni.filter { "0123456789.,".contains($0) })
-        let ayrac = kurusAyraci(harfler, Array(onceki))
-        var tam = String(harfler[..<(ayrac ?? harfler.count)].filter(\.isNumber).drop { $0 == "0" }.prefix(enCokHane))
-        let kurus = ayrac.map { String(harfler[($0 + 1)...].filter(\.isNumber).prefix(2)) }
-        if tam.isEmpty, ayrac != nil || harfler.contains("0") { tam = "0" }
-        return binlik(tam) + (kurus.map { "," + $0 } ?? "")
+    /// Kutunun `aralik` kısmı `ek` ile değişince yeni yazı ve imlecin yeri.
+    static func degistir(_ metin: String, _ aralik: Range<Int>, _ ek: String) -> (metin: String, imlec: Int) {
+        let harfler = Array(metin)
+        var bas = aralik.lowerBound
+        // Binlik nokta tek başına silinemez; önündeki hane silinir.
+        if ek.isEmpty, aralik.count == 1, bas > 0, harfler[bas] == "." { bas -= 1 }
+        var sol = harfler[..<bas].filter { $0 != "." }
+        let sag = harfler[aralik.upperBound...].filter { $0 != "." }
+        // İngilizce tuş takımında kuruş tuşu "."dır. Kutuda virgül varsa ikincisi yok sayılır.
+        let virgulVar = (sol + sag).contains(",")
+        sol += (ek == "." ? "," : yapistirilan(ek)).filter { $0 != "," || !virgulVar }
+
+        let p = (sol + sag).split(separator: ",", omittingEmptySubsequences: false)
+        var tam = String(p[0].drop { $0 == "0" })
+        guard tam.count <= enCokHane else { return (metin, aralik.upperBound) }
+        if tam.isEmpty, !p[0].isEmpty || p.count > 1 { tam = "0" }
+        let yeni = binlik(tam) + (p.count > 1 ? "," + String(p[1].prefix(2)) : "")
+
+        // İmlecin sağında kalan haneler yine sağında kalır.
+        var sagda = sag.count - (p.count > 1 ? max(0, p[1].count - 2) : 0)
+        var imlec = yeni.count
+        let yeniHarfler = Array(yeni)
+        while imlec > 0, sagda > 0 {
+            imlec -= 1
+            if yeniHarfler[imlec] != "." { sagda -= 1 }
+        }
+        return (yeni, imlec)
     }
 
     /// Kutudaki yazının kuruşu; boş ya da sıfırsa nil.
@@ -28,26 +47,21 @@ enum TutarGirisi {
         binlik(String(kurus / 100)) + (kurus % 100 == 0 ? "" : String(format: ",%02d", kurus % 100))
     }
 
-    private static func kurusAyraci(_ yeni: [Character], _ onceki: [Character]) -> Int? {
-        let virgul = yeni.lastIndex(of: ",")
-        let bas = zip(yeni, onceki).prefix { $0 == $1 }.count
-        let son = zip(yeni.reversed(), onceki.reversed()).prefix { $0 == $1 }.count
-        if yeni.count < onceki.count, bas + son >= yeni.count {
-            // Silindi: kalan noktalar binliktir.
-            return virgul
-        }
-        if !onceki.isEmpty, yeni.count >= onceki.count, bas + son >= onceki.count {
-            // Araya eklendi: eskiden duran noktalar binliktir, eklenen ayraç kuruştur; ikinci ayraç yok sayılır.
-            let ek = yeni.count - onceki.count
-            if let eski = onceki.firstIndex(of: ",") { return eski < bas ? eski : eski + ek }
-            return yeni[bas..<(bas + ek)].firstIndex { !$0.isNumber }
-        }
-        // Yapıştırıldı ya da tuşlar kutu biçimlenmeden geldi.
-        guard let nokta = yeni.lastIndex(of: ".") else { return virgul }
-        if let virgul { return max(virgul, nokta) }
-        if let eski = onceki.firstIndex(of: ","), yeni[..<nokta].filter(\.isNumber) == onceki[..<eski].filter(\.isNumber) { return nokta }
-        let gruplar = yeni.split(separator: ".", omittingEmptySubsequences: false).map(\.count)
-        let binlikler = (1...3).contains(gruplar[0]) && gruplar.dropFirst().dropLast().allSatisfy { $0 == 3 } && gruplar.last! >= 3
+    /// Başka yerden kopyalanan tutar ("1.234,56 TL", "1,234.56") binliksiz: "1234,56".
+    private static func yapistirilan(_ metin: String) -> String {
+        let harfler = Array(metin.filter { "0123456789.,".contains($0) })
+        guard let ayrac = kurusAyraci(harfler) else { return String(harfler.filter(\.isNumber)) }
+        return String(harfler[..<ayrac].filter(\.isNumber)) + "," + String(harfler[(ayrac + 1)...].filter(\.isNumber))
+    }
+
+    private static func kurusAyraci(_ harfler: [Character]) -> Int? {
+        let nokta = harfler.lastIndex(of: "."), virgul = harfler.lastIndex(of: ",")
+        if let nokta, let virgul { return max(nokta, virgul) }
+        if let virgul { return harfler.firstIndex(of: ",") == virgul ? virgul : nil }
+        guard let nokta else { return nil }
+        // Yalnızca nokta var: "1.234" binlik, "12.5" kuruş.
+        let gruplar = harfler.split(separator: ".", omittingEmptySubsequences: false).map(\.count)
+        let binlikler = (1...3).contains(gruplar[0]) && gruplar.dropFirst().allSatisfy { $0 == 3 }
         return binlikler ? nil : nokta
     }
 

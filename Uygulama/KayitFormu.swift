@@ -13,17 +13,16 @@ struct KayitFormu: View {
             }
         }
     }
-    private enum Alan { case tutar, not }
 
     private let eski: Kayit?
     /// Kaydedilen kaydın ayı; vazgeçilince nil.
     private let bitti: (Ay?) -> Void
 
     @EnvironmentObject private var depo: Depo
-    @FocusState private var odak: Alan?
+    @FocusState private var notOdakta: Bool
+    @State private var tutarOdakta: Bool
     @State private var tur: Tur
     @State private var tutar: String
-    @State private var oncekiTutar: String
     @State private var kategori: String?
     @State private var tarih: Date
     @State private var not: String
@@ -42,10 +41,9 @@ struct KayitFormu: View {
     private init(eski: Kayit?, gun: Gun, bitti: @escaping (Ay?) -> Void) {
         self.eski = eski
         self.bitti = bitti
-        let metin = eski.map { TutarGirisi.metin($0.tutar) } ?? ""
         _tur = State(initialValue: eski?.tur ?? .gider)
-        _tutar = State(initialValue: metin)
-        _oncekiTutar = State(initialValue: metin)
+        _tutar = State(initialValue: eski.map { TutarGirisi.metin($0.tutar) } ?? "")
+        _tutarOdakta = State(initialValue: eski == nil)
         _kategori = State(initialValue: eski?.kategori)
         _tarih = State(initialValue: gun.tarih)
         _not = State(initialValue: eski?.not ?? "")
@@ -92,9 +90,6 @@ struct KayitFormu: View {
         } message: {
             Text("Geri alınamaz.")
         }
-        .onAppear {
-            if eski == nil { odak = .tutar }
-        }
     }
 
     // MARK: Parçalar
@@ -125,25 +120,19 @@ struct KayitFormu: View {
     }
 
     private var tutarKutusu: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            TextField("0", text: $tutar)
-                .font(.genis(tutar.count > 10 ? 28 : tutar.count > 7 ? 40 : 54))
-                .monospacedDigit()
-                .keyboardType(.decimalPad)
-                .focused($odak, equals: .tutar)
+        let kutu = TutarKutusu(metin: $tutar, odakta: $tutarOdakta, boy: tutar.count > 10 ? 28 : tutar.count > 7 ? 40 : 54)
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            kutu
                 .fixedSize()
-                .accessibilityLabel("Tutar, lira")
+                .alignmentGuide(.firstTextBaseline) { $0[.top] + kutu.satirCizgisi }
             Text("TL").font(.genis(24, .bold)).accessibilityHidden(true)
             Spacer(minLength: 0)
         }
         .frame(height: 72)
         .overlay(alignment: .bottom) { (uyari == .tutar ? Color.kiremit : Color.murekkep).frame(height: 2) }
         .contentShape(Rectangle())
-        .onTapGesture { odak = .tutar }
-        .onChange(of: tutar) { yeni in
-            let duzgun = TutarGirisi.duzelt(yeni, onceki: oncekiTutar)
-            oncekiTutar = duzgun
-            if duzgun != yeni { tutar = duzgun }
+        .onTapGesture { tutarOdakta = true }
+        .onChange(of: tutar) { _ in
             if uyari == .tutar { uyari = nil }
         }
     }
@@ -187,13 +176,13 @@ struct KayitFormu: View {
                 Text("Not").fontWeight(.medium).accessibilityHidden(true)
                 TextField("İsteğe bağlı", text: $not)
                     .multilineTextAlignment(.trailing)
-                    .focused($odak, equals: .not)
+                    .focused($notOdakta)
                     .submitLabel(.done)
                     .accessibilityLabel("Not, isteğe bağlı")
             }
             .frame(minHeight: 52)
             .contentShape(Rectangle())
-            .onTapGesture { odak = .not }
+            .onTapGesture { notOdakta = true }
             if tur == .gider {
                 Color.cizgi.frame(height: 1)
                 Toggle(isOn: $nakit) {
@@ -254,7 +243,8 @@ struct KayitFormu: View {
 
     private func uyar(_ yeni: Uyari) {
         uyari = yeni
-        odak = yeni == .tutar ? .tutar : nil
+        notOdakta = false
+        tutarOdakta = yeni == .tutar
         UIAccessibility.post(notification: .announcement, argument: yeni.yazi)
     }
 }
