@@ -49,7 +49,7 @@ final class KayitAkisi: XCTestCase {
 
         // Düzeltme: sondan dört silince kuruş gider, binlik kayar.
         basla("Market")
-        bas(uygulama.cells.firstMatch, "kayıt satırı", #line)
+        kaydiAc()
         tutar.tap()
         tutar.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
         XCTAssertEqual(tutar.value as? String, "123")
@@ -57,7 +57,7 @@ final class KayitAkisi: XCTestCase {
         bekle("123,00 TL")
         bekle("1 kayıt")
 
-        bas(uygulama.cells.firstMatch, "kayıt satırı", #line)
+        kaydiAc()
         bas("Kaydı sil")
         bas("Sil")
         bekle("Bu ayda kayıt kalmadı.")
@@ -77,6 +77,12 @@ final class KayitAkisi: XCTestCase {
 
     private func bas(_ ad: String, satir: UInt = #line) {
         bas(uygulama.buttons[ad].firstMatch, ad, satir)
+    }
+
+    /// Listedeki tek kayda dokunur. Tutarı "TL" ile yazılan tek düğme odur; başlık düğme değildir.
+    private func kaydiAc(satir: UInt = #line) {
+        bas(uygulama.buttons.matching(NSPredicate(format: "label ENDSWITH %@", " TL")).firstMatch, "kayıt satırı", satir)
+        bekle("Kaydı düzenle", satir: satir)
     }
 
     private func basla(_ bas_: String, satir: UInt = #line) {
