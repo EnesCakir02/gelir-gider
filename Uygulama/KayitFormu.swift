@@ -138,30 +138,9 @@ struct KayitFormu: View {
     }
 
     private var kategoriler: some View {
-        Akis(bosluk: 8) {
-            ForEach(depo.veri.kategoriler.filter { $0.tur == tur && $0.elleSecilir }) { k in
-                let secili = k.id == kategori
-                Button {
-                    kategori = k.id
-                    if uyari == .kategori { uyari = nil }
-                } label: {
-                    Text(k.ad)
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 15)
-                        .frame(minHeight: 44)
-                        .foregroundStyle(secili ? Color.zemin : Color.murekkep)
-                        .background {
-                            if secili {
-                                Capsule().fill(Color.murekkep)
-                            } else {
-                                Capsule().strokeBorder(Color(acik: 0x80669B, koyu: 0x866EA0), lineWidth: 1.5)
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(secili ? .isSelected : [])
-            }
+        KategoriSecici(kategoriler: depo.veri.kategoriler.filter { $0.tur == tur && $0.elleSecilir }, secili: kategori) {
+            kategori = $0
+            if uyari == .kategori { uyari = nil }
         }
     }
 
@@ -246,38 +225,5 @@ struct KayitFormu: View {
         notOdakta = false
         tutarOdakta = yeni == .tutar
         UIAccessibility.post(notification: .announcement, argument: yeni.yazi)
-    }
-}
-
-/// Satıra sığdığı kadar dizer, sığmayanı alta geçirir.
-private struct Akis: Layout {
-    let bosluk: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        diz(proposal.width ?? .infinity, subviews).boyut
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (gorunum, yer) in zip(subviews, diz(bounds.width, subviews).yerler) {
-            gorunum.place(at: CGPoint(x: bounds.minX + yer.minX, y: bounds.minY + yer.minY), proposal: ProposedViewSize(yer.size))
-        }
-    }
-
-    private func diz(_ genislik: CGFloat, _ gorunumler: Subviews) -> (boyut: CGSize, yerler: [CGRect]) {
-        var x: CGFloat = 0, y: CGFloat = 0, satirBoyu: CGFloat = 0, enGenis: CGFloat = 0
-        var yerler: [CGRect] = []
-        for gorunum in gorunumler {
-            let boyut = gorunum.sizeThatFits(ProposedViewSize(width: genislik, height: nil))
-            if x > 0, x + boyut.width > genislik {
-                x = 0
-                y += satirBoyu + bosluk
-                satirBoyu = 0
-            }
-            yerler.append(CGRect(origin: CGPoint(x: x, y: y), size: boyut))
-            enGenis = max(enGenis, x + boyut.width)
-            satirBoyu = max(satirBoyu, boyut.height)
-            x += boyut.width + bosluk
-        }
-        return (CGSize(width: enGenis, height: y + satirBoyu), yerler)
     }
 }

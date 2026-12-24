@@ -56,6 +56,18 @@ enum Bicim {
     static func tl(_ kurus: Int, kuruslu goster: Bool = true) -> String { sayi(kurus, kuruslu: goster) + " TL" }
 
     static func gun(_ g: Gun) -> String { "\(g.gun) \(ay(g.ayi))" }
+    /// "14 Aralık"
+    static func kisaGun(_ g: Gun) -> String { "\(g.gun) \(Ay.adlar[g.ay - 1])" }
+    /// "14 Aralık'a"
+    static func guneKadar(_ g: Gun) -> String { kisaGun(g) + ([9, 10].contains(g.ay) ? "'e" : "'a") }
+    /// "15 Kasım'dan"
+    static func gundenSonra(_ g: Gun) -> String {
+        kisaGun(g) + "'" + ["tan", "tan", "tan", "dan", "tan", "dan", "dan", "tan", "den", "den", "dan", "tan"][g.ay - 1]
+    }
+    /// "4/6 taksit, 18 Eylül 2026 alışverişi" ya da "3 Aralık 2026"
+    static func islemGunu(_ g: Gun, _ taksit: Taksit?) -> String {
+        taksit.map { "\($0.sira)/\($0.adet) taksit, \(gun(g)) alışverişi" } ?? gun(g)
+    }
     static func ay(_ a: Ay) -> String { "\(Ay.adlar[a.ay - 1]) \(a.yil)" }
 }
 

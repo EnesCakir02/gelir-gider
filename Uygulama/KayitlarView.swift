@@ -27,7 +27,7 @@ struct KayitlarView: View {
                 }
             } header: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(Bicim.tl(kayitlar.reduce(0) { $0 + $1.tutar }))
+                    Text(Bicim.tl(kayitlar.reduce(0) { $0 + $1.tutar } - dusulen))
                         .font(.genis(28))
                         .monospacedDigit()
                         .lineLimit(1)
@@ -36,6 +36,12 @@ struct KayitlarView: View {
                     Text(kayitlar.isEmpty ? "Bu ayda kayıt kalmadı." : "\(Bicim.ay(liste.ay)), \(kayitlar.count) kayıt")
                         .font(.subheadline)
                         .foregroundStyle(Color.soluk)
+                    if dusulen > 0 {
+                        Text("Elle yazdığın \(Bicim.tl(dusulen)) nakit harcama bundan düşüldü.").font(.subheadline).foregroundStyle(Color.soluk)
+                    }
+                    if liste.secim == .kategori(Kategori.sayilmaz) {
+                        Text("Bunlar ayın giderine girmez.").font(.subheadline).foregroundStyle(Color.soluk)
+                    }
                 }
                 .textCase(nil)
                 .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 14, trailing: 0))
@@ -47,6 +53,11 @@ struct KayitlarView: View {
         .background(Color.zemin.ignoresSafeArea())
         .navigationTitle(baslik)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Nakit çekimden düşülen elle yazılmış harcama; başka listelerde 0.
+    private var dusulen: Int {
+        liste.secim == .kategori(Kategori.nakit) ? AyOzeti(depo.veri, liste.ay).dusulenNakit : 0
     }
 
     private var baslik: String {
@@ -71,9 +82,10 @@ struct KayitlarView: View {
     }
 
     private func satir(_ kayit: Kayit) -> some View {
-        // Satırın başı not, notu yoksa gelirde kategori, giderde tarih.
+        // Satırın başı işyeri ya da not; ikisi de yoksa gelirde kategori, giderde tarih.
         let kategori = liste.secim == .gelir ? depo.veri.kategori(kayit.kategori, .gelir).ad : nil
-        var yazilar = [kayit.not.isEmpty ? nil : kayit.not, kategori, Bicim.gun(kayit.tarih), kayit.nakit ? "nakit" : nil].compactMap { $0 }
+        let gun = kayit.kaynak.map { Bicim.islemGunu($0.islemTarihi, $0.taksit) } ?? Bicim.gun(kayit.tarih)
+        var yazilar = [kayit.kaynak?.aciklama, kayit.not.isEmpty ? nil : kayit.not, kategori, gun, kayit.nakit ? "nakit" : nil].compactMap { $0 }
         let bas = yazilar.removeFirst()
         return TutarSatiri(tutar: Bicim.tl(kayit.tutar)) {
             VStack(alignment: .leading, spacing: 2) {

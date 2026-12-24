@@ -12,13 +12,8 @@ struct AyView: View {
             VStack(alignment: .leading, spacing: 0) {
                 AyBasligi(ozet: ozet)
                 Serit(dilimler: Dilim.olustur(ozet)).padding(.top, 16)
-                if !ozet.bos {
-                    Text("Yalnızca elle yazdığın kayıtlar sayılıyor.")
-                        .font(.footnote)
-                        .foregroundStyle(Color.soluk)
-                        .padding(.top, 10)
-                    liste(ozet).padding(.top, 8)
-                }
+                yuklenenler(ozet)
+                liste(ozet).padding(.top, 8)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
@@ -64,6 +59,45 @@ struct AyView: View {
         max(bugun.ayi, depo.veri.kayitlar.map(\.tarih.ayi).max() ?? bugun.ayi)
     }
 
+    /// Bu ayın toplamı hangi ekstrelerle hesaplandı.
+    @ViewBuilder
+    private func yuklenenler(_ ozet: AyOzeti) -> some View {
+        let kapsamlar = Kapsam.olustur(depo.veri, ay)
+        if !kapsamlar.isEmpty {
+            Button { ac(.ekstreler) } label: {
+                HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(kapsamlar, id: \.kart) { Text(yazi($0, tek: kapsamlar.count == 1)) }
+                    }
+                    .multilineTextAlignment(.leading)
+                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                }
+                .font(.footnote)
+                .foregroundStyle(Color.soluk)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Yüklü ekstreleri açar")
+        } else if !ozet.bos {
+            Text("Yalnızca elle yazdığın kayıtlar sayılıyor.")
+                .font(.footnote)
+                .foregroundStyle(Color.soluk)
+                .padding(.top, 10)
+        }
+    }
+
+    private func yazi(_ k: Kapsam, tek: Bool) -> String {
+        let kart = tek ? "Kart" : "\(k.kart ?? "Numarasız") kartı"
+        switch k.durum {
+        case .tam: return "\(kart) ayın tamamında yüklü"
+        case .kadar(let gun): return "\(kart) \(Bicim.guneKadar(gun)) kadar yüklü"
+        case .sonrasi(let gun): return "\(kart) \(Bicim.gundenSonra(gun)) sonrası için yüklü"
+        case .eksik: return "\(kart) ekstreleri arasında boşluk var"
+        case .yok: return "\(kart) ekstresi bu ay için yüklü değil"
+        }
+    }
+
     private func liste(_ ozet: AyOzeti) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(ozet.giderler.enumerated()), id: \.element.id) { sira, pay in
@@ -72,6 +106,21 @@ struct AyView: View {
             if ozet.gelir > 0 {
                 if !ozet.giderler.isEmpty { Color.cizgi.frame(height: 1).padding(.vertical, 6) }
                 satir(.gelir, "Gelir", ozet.gelir, ozet.kurusVar, renk: .clear)
+            }
+            if ozet.sayilmayan > 0 {
+                NavigationLink(value: KayitListesi(ay: ay, secim: .kategori(Kategori.sayilmaz))) {
+                    HStack(spacing: 6) {
+                        Text("Gider sayılmayan \(ozet.sayilmayan) işlem")
+                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                        Spacer(minLength: 0)
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(Color.soluk)
+                    .padding(.leading, 20)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
     }
@@ -92,7 +141,7 @@ struct AyView: View {
 
     private var dugmeler: some View {
         HStack(spacing: 10) {
-            Button("Ekstre oku") { ac(.ekstre(nil)) }.buttonStyle(AnaDugme(cerceveli: true))
+            Button("Ekstre yükle") { ac(.ekstre(nil)) }.buttonStyle(AnaDugme(cerceveli: true))
             Button("Elle ekle") { ac(.ekle(yeniKayitGunu)) }.buttonStyle(AnaDugme())
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -142,7 +191,7 @@ private struct AyBasligi: View {
 
     private var aciklama: String {
         let gelir = Bicim.tl(ozet.gelir, kuruslu: ozet.kurusVar), gider = Bicim.tl(ozet.gider, kuruslu: ozet.kurusVar)
-        if ozet.bos { return "Gelirini ve harcamalarını yaz, ayın kalanı burada görünsün." }
+        if ozet.bos { return "Kart ekstreni yükle ya da elle yaz, ayın kalanı burada görünsün." }
         if ozet.gelir == 0 { return "Bu ay için gelir yazılmadı." }
         if ozet.giderler.isEmpty { return "Bu ay için gider yazılmadı." }
         return ozet.kalan < 0 ? "\(gelir) gelire karşılık \(gider) harcandı." : "\(gelir) gelirin \(gider)'si harcandı."

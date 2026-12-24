@@ -60,12 +60,20 @@ jobs:
           shoot kategori light -ornek dolu -ekran kategori
           shoot gelir dark -ornek dolu -ekran gelir
           shoot ekstre light -ornek bos -ekran ekstre
-          shoot kart light -ornek bos -ekran ekstre -dosya "$PDF/kart.pdf"
+          shoot kontrol light -ornek bos -ekran ekstre -dosya "$PDF/kart.pdf"
+          shoot kontrol dark -ornek bos -ekran ekstre -dosya "$PDF/kart.pdf"
+          shoot benzer light -ornek benzer -ekran ekstre -dosya "$PDF/kart.pdf"
+          shoot ay-ekstreli light -ornek ekstreli
+          shoot ay-ekstreli dark -ornek ekstreli
+          shoot islem light -ornek ekstreli -ekran islem
+          shoot ekstreler dark -ornek tutmadi -ekran ekstreler
           shoot sifre dark -ornek bos -ekran ekstre -dosya "$PDF/sifreli.pdf"
           xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large
           shoot buyuk-ay light -ornek kurus
           shoot buyuk-duzenle light -ornek dolu -ekran duzenle
-          shoot buyuk-kategori light -ornek dolu -ekran kategori
+          shoot buyuk-kategori light -ornek ekstreli -ekran kategori
+          shoot buyuk-kontrol light -ornek benzer -ekran ekstre -dosya "$PDF/kart.pdf"
+          shoot buyuk-islem dark -ornek ekstreli -ekran islem
           sips -Z 1300 ekranlar/*.png > /dev/null
 
       - uses: actions/upload-artifact@v4
@@ -97,3 +105,9 @@ jobs:
           xcodebuild test \
             -project GelirGider.xcodeproj -scheme GelirGider \
             -destination "id=$UDID" -derivedDataPath build | grep -E 'error:|Test Case|Executed|TEST|BUILD|failed'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: akis
+          path: ekranlar

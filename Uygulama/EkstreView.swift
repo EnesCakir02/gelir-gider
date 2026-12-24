@@ -1,14 +1,16 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Kart ekstresini açar, işlemleri ve toplam kontrolünü gösterir. Hiçbir şey saklamaz.
+/// Kart ekstresini seçtirir, okur ve Kontrol ekranına verir. PDF'i ve şifresini saklamaz.
 struct EkstreView: View {
     let ilk: URL?
-    @Environment(\.dismiss) private var kapat
+    /// Kaydedilen ekstrenin ayı; vazgeçilince nil.
+    let bitti: (Ay?) -> Void
+    @EnvironmentObject private var depo: Depo
     private enum Durum {
         case bos
         case okunuyor
-        case okundu(KartEkstresi)
+        case okundu(EkstreTaslagi)
         case okunamadi(String)
     }
 
@@ -26,15 +28,13 @@ struct EkstreView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.zemin.ignoresSafeArea())
                 .foregroundStyle(Color.murekkep)
-                .navigationTitle("Ekstre")
+                .navigationTitle(okundu ? "" : "Ekstre")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Kapat") { kapat() } }
-                    ToolbarItem(placement: .primaryAction) {
-                        if case .okundu = durum { Button("Başka ekstre") { secici = true } }
-                    }
+                    ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { bitti(nil) } }
                 }
         }
+        .interactiveDismissDisabled(okundu)
         .fileImporter(isPresented: $secici, allowedContentTypes: [.pdf]) { sonuc in
             if case .success(let url) = sonuc { ac(url) }
         }
@@ -58,14 +58,19 @@ struct EkstreView: View {
     private var icerik: some View {
         switch durum {
         case .bos:
-            Bilgi(baslik: "Kart ekstreni aç", yazi: "Akbank kart ekstrenin PDF'ini seç. Okuyucunun bulduğu işlemleri ekstreyle karşılaştır.\n\nBu sürüm ekstreyi yalnızca okur; işlemler ay hesabına henüz girmez. Hiçbir yere gönderilmez.", dugme: "Ekstre seç") { secici = true }
+            Bilgi(baslik: "Kart ekstreni yükle", yazi: "Akbank kart ekstrenin PDF'ini seç. İşlemler kategorilerine ayrılır, sen bakıp Kaydet'e basınca ay hesabına girer.\n\nPDF saklanmaz, hiçbir yere gönderilmez.", dugme: "Ekstre seç") { secici = true }
         case .okunuyor:
             ProgressView("Okunuyor")
         case .okunamadi(let neden):
             Bilgi(baslik: "Bu PDF okunamadı", yazi: neden, dugme: "Başka PDF seç") { secici = true }
-        case .okundu(let ekstre):
-            SonucView(ekstre: ekstre)
+        case .okundu(let taslak):
+            KontrolView(taslak: taslak, bitti: bitti)
         }
+    }
+
+    private var okundu: Bool {
+        if case .okundu = durum { return true }
+        return false
     }
 
     private func ac(_ url: URL) {
@@ -87,7 +92,7 @@ struct EkstreView: View {
             let sonuc = await Task.detached { Result { try KartEkstresi.oku(veri, sifre: denenen) } }.value
             switch sonuc {
             case .success(let ekstre):
-                durum = .okundu(ekstre)
+                durum = .okundu(EkstreTaslagi(ekstre, depo.veri))
             case .failure(PdfHatasi.sifreGerek):
                 bekleyen = veri
                 sifreYanlis = denenen != nil
@@ -107,85 +112,5 @@ struct EkstreView: View {
         default:
             return "Dosya bozuk ya da PDF değil."
         }
-    }
-}
-
-private struct SonucView: View {
-    let ekstre: KartEkstresi
-
-    var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label(
-                        ekstre.tutuyor ? "Toplam ekstreyle tutuyor" : "Toplam tutmuyor",
-                        systemImage: ekstre.tutuyor ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
-                    )
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(ekstre.tutuyor ? Color.murekkep : Color.kiremit)
-                    if !ekstre.tutuyor { Text(neden).foregroundStyle(Color.soluk) }
-                }
-                .padding(.vertical, 4)
-                satir("İşlem sayısı", "\(ekstre.islemler.count)")
-                satir("Önceki bakiye", Bicim.tl(ekstre.oncekiBakiye))
-                satir("Harcamalar", Bicim.tl(toplam { $0 > 0 }))
-                satir("Ödeme ve iadeler", Bicim.tl(toplam { $0 < 0 }))
-                satir("Dönem borcu", Bicim.tl(ekstre.donemBorcu))
-                satir("Hesap kesim", Bicim.gun(ekstre.kesim))
-            }
-            .listRowBackground(Color.yuzey)
-
-            if !ekstre.okunamayan.isEmpty {
-                Section("Okunamayan satırlar") {
-                    ForEach(Array(ekstre.okunamayan.enumerated()), id: \.offset) { Text($0.element) }
-                }
-                .listRowBackground(Color.yuzey)
-            }
-
-            Section("İşlemler") {
-                ForEach(Array(ekstre.islemler.enumerated()), id: \.offset) { IslemSatiri(islem: $0.element) }
-            }
-            .listRowBackground(Color.yuzey)
-        }
-        .scrollContentBackground(.hidden)
-    }
-
-    private var neden: String {
-        if ekstre.fark != 0 { return "Okunan işlemlerle dönem borcu arasında \(Bicim.tl(abs(ekstre.fark))) fark var." }
-        if ekstre.genelToplam != ekstre.donemBorcu { return "Ekstredeki Genel Toplam, Dönem Borcu'ndan farklı." }
-        return "Bazı satırlar okunamadı."
-    }
-
-    private func toplam(_ kosul: (Int) -> Bool) -> Int {
-        ekstre.islemler.map(\.tutar).filter(kosul).reduce(0, +)
-    }
-
-    private func satir(_ ad: String, _ deger: String) -> some View {
-        LabeledContent {
-            Text(deger).monospacedDigit().foregroundStyle(Color.murekkep)
-        } label: {
-            Text(ad).foregroundStyle(Color.soluk)
-        }
-    }
-}
-
-private struct IslemSatiri: View {
-    let islem: Islem
-
-    var body: some View {
-        TutarSatiri(tutar: Bicim.tl(islem.tutar)) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(islem.aciklama)
-                Text(ayrinti).font(.footnote).foregroundStyle(Color.soluk)
-            }
-        }
-    }
-
-    private var ayrinti: String {
-        [
-            islem.tarihsiz ? "Tarihi yazmıyor, hesap kesim günü alındı" : Bicim.gun(islem.tarih),
-            islem.taksit.map { "\($0.sira)/\($0.adet) taksit, toplamı \(Bicim.tl($0.toplam))" },
-            islem.kart.map { "kart \($0)" },
-        ].compactMap { $0 }.joined(separator: ", ")
     }
 }

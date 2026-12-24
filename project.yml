@@ -17,8 +17,8 @@ targets:
         CFBundleDisplayName: Gelir Gider
         CFBundleDevelopmentRegion: tr
         CFBundleLocalizations: [tr]
-        CFBundleShortVersionString: "0.2"
-        CFBundleVersion: "2"
+        CFBundleShortVersionString: "0.3"
+        CFBundleVersion: "3"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         # PDF, paylaş menüsünden bu uygulamaya gönderilebilsin.

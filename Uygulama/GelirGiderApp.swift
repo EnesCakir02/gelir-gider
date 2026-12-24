@@ -15,7 +15,11 @@ struct GelirGiderApp: App {
         if let ornek = UserDefaults.standard.string(forKey: "ornek") { return Ornek.depo(ornek) }
         #endif
         let destek = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return Depo(klasor: destek.appendingPathComponent("Kayitlar"))
+        let klasor = destek.appendingPathComponent("Kayitlar")
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "bosalt") { try? FileManager.default.removeItem(at: klasor) }
+        #endif
+        return Depo(klasor: klasor)
     }
 }
 
@@ -24,12 +28,14 @@ enum Pencere: Identifiable {
     case ekle(Gun)
     case duzenle(Kayit)
     case ekstre(URL?)
+    case ekstreler
 
     var id: String {
         switch self {
         case .ekle: return "ekle"
         case .duzenle(let kayit): return kayit.id.uuidString
         case .ekstre(let url): return "ekstre \(url?.absoluteString ?? "")"
+        case .ekstreler: return "ekstreler"
         }
     }
 }
@@ -53,8 +59,14 @@ struct KokView: View {
                 Group {
                     switch pencere {
                     case .ekle(let gun): KayitFormu(gun: gun, bitti: kaydedildi)
-                    case .duzenle(let kayit): KayitFormu(eski: kayit, bitti: kaydedildi)
-                    case .ekstre(let url): EkstreView(ilk: url)
+                    case .duzenle(let kayit):
+                        if let kaynak = kayit.kaynak {
+                            EkstreKaydiFormu(kayit: kayit, kaynak: kaynak) { self.pencere = nil }
+                        } else {
+                            KayitFormu(eski: kayit, bitti: kaydedildi)
+                        }
+                    case .ekstre(let url): EkstreView(ilk: url, bitti: kaydedildi)
+                    case .ekstreler: EkstrelerView()
                     }
                 }
                 .environmentObject(depo)
@@ -103,11 +115,13 @@ struct KokView: View {
     }
 
     #if DEBUG
-    /// Ekran görüntüleri için: -ekran form | duzenle | kategori | gelir | ekstre
+    /// Ekran görüntüleri için: -ekran form | duzenle | islem | kategori | gelir | ekstre | ekstreler
     private func ornekEkran() {
         switch UserDefaults.standard.string(forKey: "ekran") {
         case "form": pencere = .ekle(bugun)
         case "duzenle": pencere = depo.veri.kayitlar.first { $0.nakit }.map(Pencere.duzenle)
+        case "islem": pencere = depo.veri.kayitlar.first { $0.kaynak?.taksit != nil }.map(Pencere.duzenle)
+        case "ekstreler": pencere = .ekstreler
         case "kategori": yol = [KayitListesi(ay: ay, secim: .kategori("market"))]
         case "gelir": yol = [KayitListesi(ay: ay, secim: .gelir)]
         case "ekstre": pencere = .ekstre(UserDefaults.standard.string(forKey: "dosya").map { URL(fileURLWithPath: $0) })
