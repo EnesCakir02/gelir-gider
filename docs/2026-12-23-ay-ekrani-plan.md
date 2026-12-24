@@ -62,4 +62,4 @@ veri kaynağıdır; dosyaya yazamadığı değişikliği ekranda da göstermez.
 
 - [x] Ay ekranı, form (ekle, düzenle, sil), kategori kayıtları, okunamayan dosya ekranı.
 - [x] Görüntüler: dolu, aşım, gelirsiz, boş, form, kategori; açık, koyu, büyük yazı.
-- [ ] Kullanıcı telefonda dener.
+- [x] Kullanıcı telefonda dener (24 Aralık 2026: elle kayıt tutuyor).
