@@ -77,6 +77,15 @@ extension Gun {
 
     /// Öğle vakti; yaz saati geçişinde gün değişmez.
     var tarih: Date { Gun.takvim.date(from: DateComponents(year: yil, month: ay, day: gun, hour: 12))! }
+
+    /// Bu gün eksi öteki gün.
+    func gunFarki(_ oteki: Gun) -> Int { Gun.takvim.dateComponents([.day], from: oteki.tarih, to: tarih).day! }
+
+    /// Kesim günü bilinen bir ekstre döneminin ilk günü: 14 Aralık → 15 Kasım.
+    var birAyOnceninErtesi: Gun {
+        let onceki = ayi.onceki
+        return gun < onceki.gunSayisi ? Gun(yil: onceki.yil, ay: onceki.ay, gun: gun + 1) : Gun(yil: yil, ay: ay, gun: 1)
+    }
 }
 
 extension String {

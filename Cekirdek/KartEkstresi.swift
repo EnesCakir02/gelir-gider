@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-struct Taksit: Equatable {
+struct Taksit: Codable, Equatable {
     let sira: Int
     let adet: Int
     let toplam: Int
@@ -24,6 +24,10 @@ enum EkstreHatasi: Error, Equatable {
 }
 
 struct KartEkstresi {
+    /// Ekstrenin ait olduğu kartın son dört hanesi.
+    let kart: String?
+    /// Dönemin ilk günü.
+    let baslangic: Gun
     let kesim: Gun
     let donemBorcu: Int
     let genelToplam: Int
@@ -71,7 +75,9 @@ struct KartEkstresi {
                 okunamayan.append(s.aciklama.isEmpty ? "Açıklaması olmayan tutar" : s.aciklama)
             }
         }
-        return KartEkstresi(kesim: kesim, donemBorcu: borc, genelToplam: toplam, oncekiBakiye: onceki, islemler: islemler, okunamayan: okunamayan)
+        let kartNo = yaninda(satirlar, "Kart Numarası") { $0.eslesme(#"^\d{4} .*\b(\d{4})$"#)?[1] }
+        let baslangic = yaninda(satirlar, "Ekstre Dönemi") { $0.eslesme(#"^(\d{2}/\d{2}/\d{4})\s*-"#).flatMap { Gun($0[1]) } }
+        return KartEkstresi(kart: kartNo, baslangic: baslangic ?? kesim.birAyOnceninErtesi, kesim: kesim, donemBorcu: borc, genelToplam: toplam, oncekiBakiye: onceki, islemler: islemler, okunamayan: okunamayan)
     }
 
     // MARK: - Tablo

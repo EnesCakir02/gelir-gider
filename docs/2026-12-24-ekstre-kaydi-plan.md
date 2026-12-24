@@ -44,7 +44,7 @@ ve `uygula` ile `Veri`'ye tek seferde yazar. Ekranlar yalnızca bunu gösterir. 
 
 ### Task 1: Çekirdek
 
-**Files:** Create `Cekirdek/{Isyeri,HazirIsyerleri,EkstreKaydi,Kapsam}.swift`, `Testler/EkstreTestleri.swift`; Modify `Cekirdek/{Veri,AyOzeti,KartEkstresi,Depo}.swift`
+**Files:** Create `Cekirdek/{Isyeri,HazirIsyerleri,EkstreTaslagi,Kapsam}.swift`, `Testler/EkstreTestleri.swift`; Modify `Cekirdek/{Veri,AyOzeti,KartEkstresi,Depo}.swift`
 
 **Interfaces:**
 - `Isyeri.anahtar(_ aciklama) -> String`; `Siniflandirici.kategori(_ islem, ogrenilen:) -> String?`

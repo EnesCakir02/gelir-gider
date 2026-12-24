@@ -41,6 +41,8 @@ bekle("sayfa sayısı", satirlar.last?.sayfa, 3)
 do {
     let e = try KartEkstresi.oku(pdf("kart.pdf"))
     bekle("hesap kesim", e.kesim, Gun(yil: 2026, ay: 12, gun: 14))
+    bekle("dönemin ilk günü", e.baslangic, Gun(yil: 2026, ay: 11, gun: 15))
+    bekle("ekstrenin kartı", e.kart, "3456")
     bekle("dönem borcu", e.donemBorcu, 288_094)
     bekle("genel toplam", e.genelToplam, 288_094)
     bekle("önceki bakiye", e.oncekiBakiye, 400_000)
@@ -88,6 +90,7 @@ bekle("doğru şifre", hata { _ = try PdfHarfleri.oku(pdf("sifreli.pdf"), sifre:
 bekle("geçersiz tarih", Gun("99/99/9999"), nil)
 
 kayitTestleri()
+ekstreTestleri()
 
 print(kalan == 0 ? "\nHepsi geçti" : "\n\(kalan) test kaldı")
 exit(kalan == 0 ? 0 : 1)

@@ -56,7 +56,8 @@ final class Depo: ObservableObject {
         yukle()
     }
 
-    private func degistir(_ is_: (inout Veri) -> Void) -> Bool {
+    /// Değişikliği dosyaya yazar; yazılamazsa hiçbir şey değişmez ve false döner.
+    func degistir(_ is_: (inout Veri) -> Void) -> Bool {
         guard durum == .hazir else { return false }
         var yeni = veri
         is_(&yeni)

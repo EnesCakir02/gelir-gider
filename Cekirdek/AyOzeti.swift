@@ -10,8 +10,12 @@ struct AyOzeti: Equatable {
     }
 
     let gelir: Int
-    /// Büyükten küçüğe.
+    /// Büyükten küçüğe. İadesi harcamasından çok olan kategori eksi çıkar.
     let giderler: [Pay]
+    /// Kart ödemesi gibi toplama girmeyen kayıtların sayısı.
+    let sayilmayan: Int
+    /// Elle yazıldığı için nakit çekimden düşülen harcama.
+    let dusulenNakit: Int
 
     var gider: Int { giderler.reduce(0) { $0 + $1.tutar } }
     var kalan: Int { gelir - gider }
@@ -22,8 +26,17 @@ struct AyOzeti: Equatable {
     init(_ veri: Veri, _ ay: Ay) {
         let kayitlar = veri.kayitlar.filter { $0.tarih.ayi == ay }
         gelir = kayitlar.filter { $0.tur == .gelir }.reduce(0) { $0 + $1.tutar }
-        giderler = Dictionary(grouping: kayitlar.filter { $0.tur == .gider }, by: \.kategori)
-            .map { Pay(kategori: veri.kategori($0, .gider), tutar: $1.reduce(0) { $0 + $1.tutar }) }
+        let giderKayitlari = kayitlar.filter { $0.tur == .gider && $0.kategori != Kategori.sayilmaz }
+        sayilmayan = kayitlar.filter { $0.tur == .gider }.count - giderKayitlari.count
+        // Nakit çekim giderdir; elle yazılan nakit harcama iki kez sayılmasın diye ondan düşülür.
+        let cekilen = giderKayitlari.filter { $0.kategori == Kategori.nakit }.reduce(0) { $0 + $1.tutar }
+        let dusulen = min(max(0, cekilen), giderKayitlari.filter { $0.nakit && $0.kaynak == nil }.reduce(0) { $0 + $1.tutar })
+        dusulenNakit = dusulen
+        giderler = Dictionary(grouping: giderKayitlari, by: \.kategori)
+            .map { id, kayitlar in
+                let tutar = kayitlar.reduce(0) { $0 + $1.tutar }
+                return Pay(kategori: veri.kategori(id, .gider), tutar: id == Kategori.nakit ? tutar - dusulen : tutar)
+            }
             .sorted { ($1.tutar, $0.kategori.ad) < ($0.tutar, $1.kategori.ad) }
     }
 }
@@ -45,13 +58,15 @@ struct Dilim: Equatable {
     let cesit: Cesit
 
     static func olustur(_ ozet: AyOzeti) -> [Dilim] {
-        var paylar = ozet.giderler.map { (ad: $0.kategori.ad, tutar: $0.tutar) }
+        var paylar = ozet.giderler.filter { $0.tutar > 0 }.map { (ad: $0.kategori.ad, tutar: $0.tutar) }
+        // İade eksi dilim olarak çizilemez; harcanabilecek yeri büyütür.
+        let harcama = paylar.reduce(0) { $0 + $1.tutar }
         if paylar.count > enCok {
             let digerleri = paylar[(enCok - 1)...].reduce(0) { $0 + $1.tutar }
             paylar = paylar.prefix(enCok - 1) + [(ad: "Diğerleri", tutar: digerleri)]
         }
         // Gelir yazılmadıysa aşım da yoktur; harcamalar bütün şeridi doldurur.
-        var yer = ozet.gelir > 0 ? ozet.gelir : ozet.gider
+        var yer = ozet.gelir > 0 ? ozet.gelir + harcama - ozet.gider : harcama
         var sonuc: [Dilim] = []
         for (sira, pay) in paylar.enumerated() where yer > 0 {
             sonuc.append(Dilim(ad: pay.ad, tutar: min(pay.tutar, yer), cesit: .harcama(sira: sira)))
