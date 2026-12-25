@@ -41,9 +41,6 @@ struct YedekView: View {
         }
         .listeGorunumu("Yedek ve Excel")
         .fileImporter(isPresented: $secici, allowedContentTypes: [.json]) { sonuc in
-            #if DEBUG
-            NSLog("SECICI yedek: %@", String(describing: sonuc))
-            #endif
             if case .success(let url) = sonuc { ac(url) }
         }
         .sheet(item: $paylasilan, onDismiss: paylasilaniSil) { dosya in

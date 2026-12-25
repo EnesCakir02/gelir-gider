@@ -153,12 +153,6 @@ jobs:
           # Yavaş Mac'te simülatör hazır olmadan başlayan deneme hiç koşmadan düşüyor; yalnızca o zaman yeniden denenir.
           dene || { grep -q 'Failed to initialize for UI testing' ekranlar/deneme.log && echo 'NOT: simülatör hazır değildi, yeniden' && dene; }
 
-      - name: Uygulamanın kendi günlüğü
-        if: always()
-        run: |
-          xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'process == "GelirGider" AND (eventMessage CONTAINS "SECICI" OR eventMessage CONTAINS[c] "present" OR subsystem CONTAINS "DocumentManager" OR eventMessage CONTAINS[c] "picker")' | tail -300 > ekranlar/uygulama.log || true
-          grep SECICI ekranlar/uygulama.log || echo "NOT: seçici hiç sonuç vermedi"
-
       - uses: actions/upload-artifact@v4
         if: always()
         with:
