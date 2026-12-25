@@ -146,9 +146,12 @@ jobs:
           set -o pipefail
           mkdir -p ekranlar
           SECILEN=(); for D in ${{ matrix.denemeler }}; do SECILEN+=("-only-testing:GelirGiderEkranTestleri/KayitAkisi/$D"); done
-          xcodebuild test "${SECILEN[@]}" \
-            -project GelirGider.xcodeproj -scheme GelirGider \
-            -destination "id=$UDID" -derivedDataPath build 2>&1 | tee ekranlar/deneme.log | grep -E 'error:|Test Case|Executed|TEST|BUILD|failed|NOT:'
+          ORTAK=(-project GelirGider.xcodeproj -scheme GelirGider -destination "id=$UDID" -derivedDataPath build)
+          xcodebuild build-for-testing "${ORTAK[@]}" 2>&1 | tee ekranlar/derleme.log | grep -E 'error:|BUILD'
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          dene() { xcodebuild test-without-building "${SECILEN[@]}" "${ORTAK[@]}" 2>&1 | tee ekranlar/deneme.log | grep -E 'error:|Test Case|Executed|TEST|failed|NOT:'; }
+          # Yavaş Mac'te simülatör hazır olmadan başlayan deneme hiç koşmadan düşüyor; yalnızca o zaman yeniden denenir.
+          dene || { grep -q 'Failed to initialize for UI testing' ekranlar/deneme.log && echo 'NOT: simülatör hazır değildi, yeniden' && dene; }
 
       - name: Uygulamanın kendi günlüğü
         if: always()
