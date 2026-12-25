@@ -320,7 +320,13 @@ final class KayitAkisi: XCTestCase {
         let bulundu = dosya.waitForExistence(timeout: 15)
         goruntu("yedek-sec")
         XCTAssertTrue(bulundu, "yedek listede yok\(ekran)")
-        dosya.tap()
+        let soru = uygulama.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Yedekte 1 kayıt var")).firstMatch
+        for i in 1...3 where !soru.exists && dosya.exists {
+            print("NOT: yedek dosyası, \(i). dokunuş, yeri \(dosya.frame), dokunulur \(dosya.isHittable)")
+            dosya.tap()
+            _ = soru.waitForExistence(timeout: 10)
+        }
+        goruntu("yedek-secildi")
         bekle("Yedekte 1 kayıt var")
     }
 
