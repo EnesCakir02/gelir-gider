@@ -212,7 +212,7 @@ struct KontrolView: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(KayanDugme())
+            .buttonStyle(.plain)
             .accessibilityHint(acik ? "İşyerlerini gizler" : "İşyerlerini gösterir")
             if acik {
                 VStack(alignment: .leading, spacing: 0) {

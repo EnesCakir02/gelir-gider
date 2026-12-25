@@ -71,14 +71,6 @@ enum Bicim {
     static func ay(_ a: Ay) -> String { "\(Ay.adlar[a.ay - 1]) \(a.yil)" }
 }
 
-/// Alttan açılan pencerelerde kayan içeriğin düğmeleri. iOS 18, kaydırmaya düğmenin üstünden başlanınca düğmeye de basıyor
-/// ve yanlış kategori seçiliyordu; dokunma hareketi kaydırınca iptal olur.
-struct KayanDugme: PrimitiveButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.onTapGesture(perform: configuration.trigger)
-    }
-}
-
 struct AnaDugme: ButtonStyle {
     var cerceveli = false
 
@@ -253,7 +245,7 @@ struct IkiliSecici<Deger: Hashable>: View {
                         .background { if deger == secili { Capsule().fill(Color.murekkep) } }
                         .contentShape(Capsule())
                 }
-                .buttonStyle(KayanDugme())
+                .buttonStyle(.plain)
                 .accessibilityAddTraits(deger == secili ? .isSelected : [])
             }
         }
