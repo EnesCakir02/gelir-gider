@@ -11,6 +11,9 @@ on:
         description: Ekran görüntüleri de alınsın
         type: boolean
         default: true
+      denemeler:
+        description: Boşlukla ayrılmış deneme adları; boşsa hepsi
+        default: ""
 
 permissions:
   contents: read
@@ -117,13 +120,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - ad: ekstre
-            denemeler: testEkstreYukleKaydetSil
-          - ad: yaz
-            denemeler: testYazKapatAcDuzeltSil testYedekGeriYukle
-          - ad: tekrar
-            denemeler: testTekrarYilKategori testYedekDosyalardan
+        include: ${{ fromJSON(inputs.denemeler && format('[{{"ad":"secilen","denemeler":"{0}"}}]', inputs.denemeler) || '[
+          {"ad":"ekstre","denemeler":"testEkstreYukleKaydetSil testTutarHemenYazilir"},
+          {"ad":"yaz","denemeler":"testYazKapatAcDuzeltSil testYedekGeriYukle"},
+          {"ad":"tekrar","denemeler":"testTekrarYilKategori testYedekDosyalardan testKaydirincaDugmeyeBasilmaz"}]') }}
     name: akis ${{ matrix.ad }}
     runs-on: ${{ inputs.mac || 'macos-latest' }}
     timeout-minutes: 30
@@ -144,10 +144,11 @@ jobs:
       - name: Kayıt akışını dene
         run: |
           set -o pipefail
+          mkdir -p ekranlar
           SECILEN=(); for D in ${{ matrix.denemeler }}; do SECILEN+=("-only-testing:GelirGiderEkranTestleri/KayitAkisi/$D"); done
           xcodebuild test "${SECILEN[@]}" \
             -project GelirGider.xcodeproj -scheme GelirGider \
-            -destination "id=$UDID" -derivedDataPath build | grep -E 'error:|Test Case|Executed|TEST|BUILD|failed|NOT:'
+            -destination "id=$UDID" -derivedDataPath build 2>&1 | tee ekranlar/deneme.log | grep -E 'error:|Test Case|Executed|TEST|BUILD|failed|NOT:'
 
       - uses: actions/upload-artifact@v4
         if: always()

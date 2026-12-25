@@ -192,6 +192,53 @@ final class KayitAkisi: XCTestCase {
         bekle("1 kayıt")
     }
 
+    /// iOS 18, alttan açılan pencerede kaydırmaya düğmenin üstünden başlanınca düğmeye de basıyordu.
+    func testKaydirincaDugmeyeBasilmaz() {
+        uygulama.launchArguments = ["-bosalt", "1"]
+        uygulama.launch()
+        bas("Elle ekle")
+        uygulama.textFields["Tutar, lira"].typeText("5")
+        bas("Kira")
+        var basilan: [String] = []
+        for (ad, sure) in [("Sağlık", 0.05), ("Eğlence", 0.4), ("Abonelik", 0.05), ("Gelir", 0.05), ("Gelir", 0.4)] {
+            let dugme = uygulama.buttons[ad].firstMatch
+            let yer = dugme.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            yer.press(forDuration: sure, thenDragTo: yer.withOffset(CGVector(dx: 0, dy: -120)))
+            if dugme.isSelected || !uygulama.buttons["Kira"].firstMatch.isSelected { basilan.append("\(ad) \(sure)") }
+            print("NOT: \(ad) üstünden \(sure) sn basıp kaydırınca seçili mi: \(dugme.isSelected)")
+            // Yeniden başa.
+            for _ in 0..<3 where !uygulama.staticTexts["Kategori"].firstMatch.isHittable { uygulama.scrollViews.firstMatch.swipeDown() }
+            if !uygulama.buttons["Gider"].firstMatch.isSelected { bas("Gider") }
+            if !uygulama.buttons["Kira"].firstMatch.isSelected { bas("Kira") }
+        }
+        goruntu("kaydirma")
+        XCTAssertEqual(basilan, [])
+    }
+
+    /// Pencere yeni açılmışken yazılan haneler kaybolmaz.
+    func testTutarHemenYazilir() {
+        uygulama.launchArguments = ["-bosalt", "1"]
+        uygulama.launch()
+        let tutar = uygulama.textFields["Tutar, lira"]
+        var kaybolan: [String] = []
+        for i in 1...8 {
+            bas("Elle ekle")
+            if i % 2 == 0 {
+                bas("Kaydet")
+                bekle("Tutarı yaz.")
+            }
+            tutar.typeText("1234.567")
+            let ilk = tutar.value as? String ?? "yok"
+            if ilk != "1.234,56" {
+                goruntu("tutar-\(i)")
+                kaybolan.append("\(i). açılış: \(ilk), sonra \(tutar.value as? String ?? "yok")")
+            }
+            print("NOT: \(i). açılışta tutar \(ilk)")
+            bas("Vazgeç")
+        }
+        XCTAssertEqual(kaybolan, [])
+    }
+
     /// Yedek önce sorar; vazgeçilince hiçbir şey değişmez, onaylanınca kayıtların yerine geçer.
     func testYedekGeriYukle() throws {
         let bugun = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date())
