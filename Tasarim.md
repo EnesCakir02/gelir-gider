@@ -49,7 +49,7 @@ Altta üç sekme: **Ay**, **Yıl**, **Ayarlar**. Rakamlar örnektir.
   açılır. Listenin sonundaki "Gelir" satırı gelir kayıtlarını açar. Gelir yazılmamış ayda "kaldı" denmez. Verinin hangi güne kadar yüklü olduğu hep yazar, çünkü kart ekstresi ay sonunda
   değil hesap kesim gününde biter.
 - **Yıl:** 12 ayın gelir ve gideri yan yana, yıl toplamı, aylık ortalama, kategorilerin yıl
-  toplamı. Ortalama yalnızca verisi olan aylara bölünür.
+  toplamı. Ortalama yalnızca verisi olan aylara bölünür. Geliri yazılmamış ya da ekstresi eksik aylar altta yazar.
 - **Ayarlar:** Kategoriler, öğrenilen işyerleri, tekrarlayan kayıtlar, yüklenen ekstreler,
   yedek.
 
@@ -84,6 +84,7 @@ Altta üç sekme: **Ay**, **Yıl**, **Ayarlar**. Rakamlar örnektir.
 - **Tekrarlayan kayıt:** Ekstrede görünmeyen aylık kalemler içindir (elden ödenen kira gibi).
   Ayın gününü ve istersen bitiş ayını seçersin, günü gelince eklenir. Akbank'tan geçen maaş ve
   faturalar zaten hesap ekstresinden gelir, onları buraya yazmak gerekmez.
+  Kısa aylarda 31'indeki kayıt ayın son gününe yazılır. Tekrarı değiştirmek eklenmiş kayıtları değiştirmez.
 
 ## Hesap kuralları
 
@@ -111,7 +112,8 @@ Bir işyerinin kategorisini değiştirince, elle düzelttiklerin dışındaki es
 
 **Başlangıç kategorileri** (*benim kararım*, hepsi değiştirilebilir):
 gider için Market, Yemek, Ulaşım, Kira, Faturalar, Abonelik, Alışveriş, Sağlık, Eğitim,
-Eğlence, Nakit, Banka ücretleri, Diğer; gelir için Maaş, Ek gelir, Diğer.
+Eğlence, Nakit, Banka ücretleri, Diğer; gelir için Maaş, Ek gelir, Diğer. Silinen kategorinin kayıtları
+"Diğer"e geçer. Nakit, Banka ücretleri ve Diğer silinmez, yalnızca adları değişir.
 
 ## Gizlilik ve yedek
 
@@ -133,7 +135,7 @@ Akbank'ın PDF düzeni açık kaynaklarda yok; okuyucu gerçek örneğe bakılar
   tanınmayan her işaret ? olur.
 - Aracı sen çalıştırırsın, PDF şifresini de sen girersin. Çıkan metne önce sen bakarsın;
   onaylamadan Claude açmaz. PDF'in kendisini Claude hiç açmaz.
-- GitHub'daki gizli depoya yalnızca uydurma rakamlı test örnekleri girer.
+- GitHub deposuna yalnızca uydurma rakamlı test örnekleri girer.
 
 ## Görünüm
 
@@ -146,7 +148,7 @@ harcanan kısım kiremit rengiyle ve eksi işaretiyle ayrılır. Ayarlar ekranı
 ## Teknik
 
 - Swift ve SwiftUI, iOS 16 ve üstü, dış kütüphane yok. PDF için CoreGraphics (CGPDFScanner), grafik için Swift Charts.
-- `GelirGider/` klasörü ve ayrı bir gizli GitHub deposu. Derleme, test ve ekran görüntüsü
+- `GelirGider/` klasörü ve ayrı bir GitHub deposu (25 Aralık 2026'dan beri herkese açık). Derleme, test ve ekran görüntüsü
   akışları `SuHatirlatici`'dan uyarlanır. Klavye ve su uygulamalarına dokunulmaz.
 - Tutarlar kuruş olarak tam sayı tutulur. Kayıtlar tek JSON dosyasında, bölünmeden yazılır.
 - Okuyucu satırları harflerin sayfadaki konumuna göre kurar; GitHub'daki Mac'te uydurma PDF'lerle denenir.

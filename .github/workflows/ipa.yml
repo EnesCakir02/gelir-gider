@@ -3,6 +3,10 @@ name: IPA derle
 on:
   push:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Apple işlemcili Mac'ler doluyken macos-15-intel denenir
+        default: macos-latest
 
 permissions:
   contents: read
@@ -10,7 +14,7 @@ permissions:
 jobs:
   # İki iş birbirini beklemez; ikisi de yeşil olmadan IPA kullanılmamalı.
   testler:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac || 'macos-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +32,7 @@ jobs:
           path: excel
 
   ipa:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac || 'macos-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

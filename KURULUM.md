@@ -25,4 +25,15 @@ silersen kayıtlar da silinir.
 6. Yanlış yüklediğin ekstreyi "Kart … kadar yüklü" satırına dokunup silebilirsin.
 
 Kayıtlar yalnızca telefonda durur, iCloud yedeğine girmez ve internete gönderilmez; PDF'in kendisi saklanmaz.
-Hesap ekstresi, yıl ekranı, ayarlar ve yedek henüz yok.
+
+## Yıl, tekrarlayan kayıtlar, yedek (0.4)
+
+1. **Yıl** sekmesi on iki ayı yan yana gösterir; bir aya dokununca o ay açılır. **Kategoriler** yılın toplamını verir.
+2. Elden ödediğin kira gibi kalemler için **Elle ekle**'de **Her ay tekrarla**'yı aç. Günü gelince kendiliğinden eklenir.
+   Sonradan **Ayarlar > Tekrarlayan kayıtlar**'dan değiştirebilir ya da silebilirsin.
+3. **Ayarlar > Kategoriler**: kategori ekle, adını değiştir, sil. **Öğrenilen işyerleri**: yanlış öğrendiğini düzelt.
+4. **Ayarlar > Yedek ve Excel > Yedek al**: dosyayı iCloud Drive'a ya da bilgisayarına kaydet. Uygulama silinirse
+   kayıtlar yalnızca bu dosyayla geri gelir. Dosya şifresizdir.
+5. **Excel'e aktar** aynı yerdedir; bütün işlemleri ve ayların toplamlarını tablo olarak yazar.
+
+Hesap ekstresi henüz okunmuyor.
