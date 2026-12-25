@@ -52,13 +52,13 @@ ve `uygula` ile `Veri`'ye tek seferde yazar. Ekranlar yalnızca bunu gösterir. 
 - `EkstreTaslagi(_ ekstre, _ veri)`: `kalemler, zatenKayitli, sec(_ isyeri, _ kategori), cevapla(_ id, ayni:), uygula(&veri, bugun:)`
 - `Veri.isyeriniDegistir(_:_:)`, `Veri.ekstreSil(_:)`; `Kapsam.olustur(_ veri, _ ay) -> [Kapsam]`
 
-- [ ] Testler ve kod; GitHub'daki Mac'te yeşil.
+- [x] Testler ve kod; GitHub'daki Mac'te yeşil.
 
 ### Task 2: Ekranlar
 
 **Files:** Create `Uygulama/{KontrolView,EkstreKaydiFormu,EkstrelerView,KategoriSecici}.swift`; Modify `EkstreView, AyView, KayitlarView, KayitFormu, GelirGiderApp, Ornekler`, `EkranTestleri/KayitAkisi.swift`
 
-- [ ] Kontrol ekranı, ekstre kaydı ayrıntısı, ekstre listesi, Ay ekranı durum satırı.
-- [ ] Dokunarak deneme: ekstreyi kaydet, yeniden yükle, kategorisini değiştir, ekstreyi sil.
-- [ ] Görüntüler: kontrol (açık, koyu, büyük), aynı mı, ekstreli ay, ayrıntı, ekstreler.
+- [x] Kontrol ekranı, ekstre kaydı ayrıntısı, ekstre listesi, Ay ekranı durum satırı.
+- [x] Dokunarak deneme: ekstreyi kaydet, yeniden yükle, kategorisini değiştir, ekstreyi sil.
+- [x] Görüntüler: kontrol (açık, koyu, büyük), aynı mı, ekstreli ay, ayrıntı, ekstreler.
 - [ ] Kullanıcı kendi ekstresiyle telefonda dener.
