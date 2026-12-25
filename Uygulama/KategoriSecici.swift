@@ -39,7 +39,7 @@ struct HapDugme: View {
                 }
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KayanDugme())
         .accessibilityAddTraits(secili ? .isSelected : [])
     }
 }
@@ -57,7 +57,7 @@ struct MetinDugme: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KayanDugme())
     }
 }
 
