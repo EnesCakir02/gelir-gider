@@ -10,7 +10,8 @@ struct AyView: View {
         let ozet = AyOzeti(depo.veri, ay)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                AyBasligi(ozet: ozet)
+                SonucBasligi(gelir: ozet.gelir, gider: ozet.gider, kuruslu: ozet.kurusVar, bos: ozet.bos,
+                             donem: "ay", bosYazi: "Kart ekstreni yükle ya da elle yaz, ayın kalanı burada görünsün.")
                 Serit(dilimler: Dilim.olustur(ozet)).padding(.top, 16)
                 yuklenenler(ozet)
                 liste(ozet).padding(.top, 8)
@@ -18,40 +19,14 @@ struct AyView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
         }
-        .safeAreaInset(edge: .top, spacing: 0) { ayCubugu }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            DonemCubugu(ad: Bicim.ay(ay), birim: "ay", sonVar: ay < sonAy) { ay = ay.onceki } sonraki: { ay = ay.sonraki }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) { dugmeler }
         .foregroundStyle(Color.murekkep)
         .background(Color.zemin.ignoresSafeArea())
         .navigationTitle(Bicim.ay(ay))
         .toolbar(.hidden, for: .navigationBar)
-    }
-
-    private var ayCubugu: some View {
-        HStack(spacing: 0) {
-            Text(Bicim.ay(ay))
-                .font(.title3.weight(.bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            ayDugmesi("Önceki ay", "chevron.left") { ay = ay.onceki }
-            ayDugmesi("Sonraki ay", "chevron.right", kapali: ay >= sonAy) { ay = ay.sonraki }
-        }
-        .padding(.leading, 20)
-        .padding(.trailing, 8)
-        .background(Color.zemin)
-    }
-
-    private func ayDugmesi(_ ad: String, _ simge: String, kapali: Bool = false, bas: @escaping () -> Void) -> some View {
-        Button(action: bas) {
-            Image(systemName: simge)
-                .font(.system(size: 19, weight: .semibold))
-                .frame(width: 44, height: 44)
-                .foregroundStyle(kapali ? Color(acik: 0xB3A6C0, koyu: 0x5C4A6E) : Color.murekkep)
-                .contentShape(Rectangle())
-        }
-        .disabled(kapali)
-        .accessibilityLabel(ad)
     }
 
     /// Telefonun tarihi geri alınmışsa ileri aylardaki kayıtlara yine ulaşılır.
@@ -108,7 +83,7 @@ struct AyView: View {
                 satir(.gelir, "Gelir", ozet.gelir, ozet.kurusVar, renk: .clear)
             }
             if ozet.sayilmayan > 0 {
-                NavigationLink(value: KayitListesi(ay: ay, secim: .kategori(Kategori.sayilmaz))) {
+                NavigationLink(value: KayitListesi(donem: .ay(ay), secim: .kategori(Kategori.sayilmaz))) {
                     HStack(spacing: 6) {
                         Text("Gider sayılmayan \(ozet.sayilmayan) işlem")
                         Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
@@ -126,7 +101,7 @@ struct AyView: View {
     }
 
     private func satir(_ secim: KayitListesi.Secim, _ ad: String, _ tutar: Int, _ kuruslu: Bool, renk: Color) -> some View {
-        NavigationLink(value: KayitListesi(ay: ay, secim: secim)) {
+        NavigationLink(value: KayitListesi(donem: .ay(ay), secim: secim)) {
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 2).fill(renk).frame(width: 8, height: 26)
                 TutarSatiri(tutar: Bicim.sayi(tutar, kuruslu: kuruslu)) { Text(ad).fontWeight(.medium) }
@@ -141,8 +116,8 @@ struct AyView: View {
 
     private var dugmeler: some View {
         HStack(spacing: 10) {
-            Button("Ekstre yükle") { ac(.ekstre(nil)) }.buttonStyle(AnaDugme(cerceveli: true))
-            Button("Elle ekle") { ac(.ekle(yeniKayitGunu)) }.buttonStyle(AnaDugme())
+            Button("Ekstre yükle") { ac(.ekstre(nil)) }.buttonStyle(AnaDugme())
+            Button("Elle ekle") { ac(.ekle(yeniKayitGunu)) }.buttonStyle(AnaDugme(cerceveli: true))
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal, 20)
@@ -153,47 +128,5 @@ struct AyView: View {
     /// Geçmiş bir aya bakarken eklenen kayıt o aydan başlar.
     private var yeniKayitGunu: Gun {
         ay < bugun.ayi ? Gun(yil: ay.yil, ay: ay.ay, gun: ay.gunSayisi) : bugun
-    }
-}
-
-/// Ayın tek cümlelik sonucu.
-private struct AyBasligi: View {
-    let ozet: AyOzeti
-    @ScaledMetric(relativeTo: .largeTitle) private var buyuk: CGFloat = 54
-    @ScaledMetric(relativeTo: .title2) private var kucuk: CGFloat = 24
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if ozet.bos {
-                Text("Henüz kayıt yok").font(.genis(kucuk * 1.2))
-            } else {
-                (Text(parcalar.lira).font(.genis(buyuk)).tracking(-1.5) + Text(parcalar.son).font(.genis(kucuk, .bold)))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.4)
-                    .foregroundStyle(ozet.gelir > 0 && ozet.kalan < 0 ? Color.kiremit : Color.murekkep)
-            }
-            Text(aciklama)
-                .font(.subheadline)
-                .foregroundStyle(Color.soluk)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
-    /// Lira büyük, kuruş ve gerisi küçük yazılır.
-    private var parcalar: (lira: String, son: String) {
-        let gelirVar = ozet.gelir > 0
-        let p = Bicim.sayi(gelirVar ? ozet.kalan : ozet.gider, kuruslu: ozet.kurusVar).split(separator: ",")
-        let sozcuk = !gelirVar ? "harcandı" : ozet.kalan < 0 ? "" : "kaldı"
-        return (String(p[0]), (p.count > 1 ? "," + p[1] : "") + " TL " + sozcuk)
-    }
-
-    private var aciklama: String {
-        let gelir = Bicim.tl(ozet.gelir, kuruslu: ozet.kurusVar), gider = Bicim.tl(ozet.gider, kuruslu: ozet.kurusVar)
-        if ozet.bos { return "Kart ekstreni yükle ya da elle yaz, ayın kalanı burada görünsün." }
-        if ozet.gelir == 0 { return "Bu ay için gelir yazılmadı." }
-        if ozet.giderler.isEmpty { return "Bu ay için gider yazılmadı." }
-        return ozet.kalan < 0 ? "\(gelir) gelire karşılık \(gider) harcandı." : "\(gelir) gelirin \(gider)'si harcandı."
     }
 }

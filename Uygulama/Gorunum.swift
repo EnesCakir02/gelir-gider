@@ -133,3 +133,136 @@ struct Bilgi: View {
         .background(Color.zemin.ignoresSafeArea())
     }
 }
+
+/// Üstte ayın ya da yılın adı ve geri, ileri düğmeleri.
+struct DonemCubugu: View {
+    let ad: String
+    /// "ay" ya da "yıl"
+    let birim: String
+    /// Daha sonrası var mı.
+    let sonVar: Bool
+    let onceki: () -> Void
+    let sonraki: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(ad)
+                .font(.title3.weight(.bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            dugme("Önceki \(birim)", "chevron.left", acik: true, onceki)
+            dugme("Sonraki \(birim)", "chevron.right", acik: sonVar, sonraki)
+        }
+        .padding(.leading, 20)
+        .padding(.trailing, 8)
+        .background(Color.zemin)
+    }
+
+    private func dugme(_ ad: String, _ simge: String, acik: Bool, _ bas: @escaping () -> Void) -> some View {
+        Button(action: bas) {
+            Image(systemName: simge)
+                .font(.system(size: 19, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .foregroundStyle(acik ? Color.murekkep : Color(acik: 0xB3A6C0, koyu: 0x5C4A6E))
+                .contentShape(Rectangle())
+        }
+        .disabled(!acik)
+        .accessibilityLabel(ad)
+    }
+}
+
+/// Ayın ya da yılın tek cümlelik sonucu.
+struct SonucBasligi: View {
+    let gelir: Int
+    let gider: Int
+    let kuruslu: Bool
+    let bos: Bool
+    /// "ay" ya da "yıl"
+    let donem: String
+    let bosYazi: String
+    @ScaledMetric(relativeTo: .largeTitle) private var buyuk: CGFloat = 54
+    @ScaledMetric(relativeTo: .title2) private var kucuk: CGFloat = 24
+
+    private var kalan: Int { gelir - gider }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if bos {
+                Text("Henüz kayıt yok").font(.genis(kucuk * 1.2))
+            } else {
+                (Text(parcalar.lira).font(.genis(buyuk)).tracking(-1.5) + Text(parcalar.son).font(.genis(kucuk, .bold)))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+                    .foregroundStyle(gelir > 0 && kalan < 0 ? Color.kiremit : Color.murekkep)
+            }
+            Text(aciklama)
+                .font(.subheadline)
+                .foregroundStyle(Color.soluk)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Lira büyük, kuruş ve gerisi küçük yazılır.
+    private var parcalar: (lira: String, son: String) {
+        let p = Bicim.sayi(gelir > 0 ? kalan : gider, kuruslu: kuruslu).split(separator: ",")
+        let sozcuk = gelir == 0 ? "harcandı" : kalan < 0 ? "" : "kaldı"
+        return (String(p[0]), (p.count > 1 ? "," + p[1] : "") + " TL " + sozcuk)
+    }
+
+    private var aciklama: String {
+        let gelirYazi = Bicim.tl(gelir, kuruslu: kuruslu), giderYazi = Bicim.tl(gider, kuruslu: kuruslu)
+        if bos { return bosYazi }
+        if gelir == 0 { return "Bu \(donem) için gelir yazılmadı." }
+        if gider == 0 { return "Bu \(donem) için gider yazılmadı." }
+        return kalan < 0 ? "\(gelirYazi) gelire karşılık \(giderYazi) harcandı." : "\(gelirYazi) gelirin \(giderYazi)'si harcandı."
+    }
+}
+
+/// Yan yana iki seçenek; seçili olan dolu görünür.
+struct IkiliSecici<Deger: Hashable>: View {
+    let secenekler: [(ad: String, deger: Deger)]
+    let secili: Deger
+    let sec: (Deger) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(secenekler.indices, id: \.self) { i in
+                let (ad, deger) = secenekler[i]
+                Button {
+                    if deger != secili { sec(deger) }
+                } label: {
+                    Text(ad)
+                        .font(.subheadline.weight(.bold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(deger == secili ? Color.zemin : Color.murekkep)
+                        .background { if deger == secili { Capsule().fill(Color.murekkep) } }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(deger == secili ? .isSelected : [])
+            }
+        }
+        .background(Color(acik: 0xDCD3E5, koyu: 0x33244A), in: Capsule())
+    }
+}
+
+extension View {
+    /// Ayarlar'daki listelerin ortak görünümü.
+    func listeGorunumu(_ baslik: String, buyuk: Bool = false) -> some View {
+        scrollContentBackground(.hidden)
+            .background(Color.zemin.ignoresSafeArea())
+            .foregroundStyle(Color.murekkep)
+            .navigationTitle(baslik)
+            .navigationBarTitleDisplayMode(buyuk ? .large : .inline)
+    }
+
+    func yazilamadiUyarisi(_ goster: Binding<Bool>) -> some View {
+        alert("Kaydedilemedi", isPresented: goster) {} message: {
+            Text("Hiçbir şey değişmedi. Telefonda boş yer olduğuna bakıp yeniden dene.")
+        }
+    }
+}

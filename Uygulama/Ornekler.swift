@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-/// Ekran görüntüleri için uydurma veri: -ornek dolu | asim | gelirsiz | kurus | bos | bozuk | ekstreli | tutmadi | benzer
+/// Ekran görüntüleri için uydurma veri: -ornek dolu | asim | gelirsiz | kurus | bos | bozuk | ekstreli | tutmadi | benzer | yil | yil-karisik
 enum Ornek {
     static func depo(_ ad: String) -> Depo {
         let klasor = FileManager.default.temporaryDirectory.appendingPathComponent("ornek-\(UUID().uuidString)")
@@ -13,6 +13,15 @@ enum Ornek {
             var veri = Veri()
             veri.kayitlar = kayitlar(ad)
             if ad == "ekstreli" || ad == "tutmadi" { EkstreTaslagi(ekstre(eksik: ad == "tutmadi" ? 24_550 : 0), veri).uygula(&veri, bugun: .bugun) }
+            if ad.hasPrefix("yil") {
+                let ilk = Gun.bugun.ayi.sonraki
+                veri.tekrarlar = [
+                    Tekrar(tur: .gider, tutar: 1_500_000, kategori: "kira", nakit: true, gun: 1, sirada: ilk, eklenen: ilk.onceki),
+                    Tekrar(tur: .gider, tutar: 120_000, kategori: "egitim", not: "Yüzme kursu", nakit: true, gun: 31, sirada: ilk, bitis: ilk.sonraki.sonraki, eklenen: ilk.onceki),
+                    Tekrar(tur: .gelir, tutar: 300_000, kategori: "ek-gelir", gun: 5, sirada: ilk, bitis: ilk.onceki, eklenen: ilk.onceki),
+                ]
+                veri.ogrenilen = ["KOSE KAHVE": "eglence", "DIJITAL ABONE": "abonelik"]
+            }
             try? dosya.yaz(veri)
         }
         return Depo(klasor: klasor)
@@ -35,11 +44,29 @@ enum Ornek {
                             oncekiBakiye: 400_000, islemler: islemler, okunamayan: [])
     }
 
+    /// Onaylanan yıl görünümündeki rakamlar; karışıkta yıl ortasında başlar ve bazı ayların geliri yoktur.
+    private static func yil(karisik: Bool) -> [Kayit] {
+        let gelirler = [40, 40, 40, 40, 40, 40, 45, 45, 45, 45, 45, 45].map { $0 * 100_000 }
+        let giderler = [31_200, 29_500, 33_900, 30_800, 35_600, 42_300, 47_900, 38_200, 36_400, 31_700, 32_500, 28_400].map { $0 * 100 }
+        let bugun = Gun.bugun
+        return (1...bugun.ay).filter { !karisik || $0 >= 8 }.flatMap { ay -> [Kayit] in
+            func kayit(_ tur: Tur, _ kategori: String, _ tutar: Int, _ gun: Int) -> Kayit {
+                Kayit(tur: tur, tutar: tutar, kategori: kategori, tarih: min(Ay(yil: bugun.yil, ay: ay).gun(gun), bugun))
+            }
+            let kalan = giderler[ay - 1] - 1_500_000
+            let paylar = [("market", 42), ("fatura", 18), ("ulasim", 14), ("yemek", 12), ("alisveris", 9)].map { ($0.0, kalan * $0.1 / 100) }
+            return (karisik && ay >= 11 ? [] : [kayit(.gelir, "maas", gelirler[ay - 1], 1)]) + [kayit(.gider, "kira", 1_500_000, 1)]
+                + paylar.map { kayit(.gider, $0.0, $0.1, 12) } + [kayit(.gider, Kategori.belirsiz, kalan - paylar.reduce(0) { $0 + $1.1 }, 20)]
+        }
+    }
+
     private static func kayitlar(_ ad: String) -> [Kayit] {
         if ad == "benzer" {
             // Testler/uydurma/kart.pdf'teki kahveyle aynı tutar.
             return [Kayit(tur: .gider, tutar: 12_000, kategori: "eglence", tarih: Gun(yil: 2026, ay: 11, gun: 21), not: "Ayşe ile", nakit: true)]
         }
+
+        if ad.hasPrefix("yil") { return yil(karisik: ad == "yil-karisik") }
 
         let bugun = Gun.bugun
         func kayit(_ tur: Tur, _ kategori: String, _ lira: Double, _ gun: Int, _ not: String = "", nakit: Bool = false) -> Kayit {

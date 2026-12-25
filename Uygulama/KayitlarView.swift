@@ -1,17 +1,30 @@
 import SwiftUI
 
-/// Hangi ayın hangi kayıtları. Ay burada durur; açılan ekran başka aydan kalma değer kullanamaz.
+/// Bir ay ya da bütün yıl.
+enum Donem: Hashable {
+    case ay(Ay)
+    case yil(Int)
+
+    func icinde(_ g: Gun) -> Bool {
+        switch self {
+        case .ay(let ay): return g.ayi == ay
+        case .yil(let yil): return g.yil == yil
+        }
+    }
+}
+
+/// Hangi dönemin hangi kayıtları. Dönem burada durur; açılan ekran başka aydan kalma değer kullanamaz.
 struct KayitListesi: Hashable {
     enum Secim: Hashable {
         case kategori(String)
         case gelir
     }
 
-    let ay: Ay
+    let donem: Donem
     let secim: Secim
 }
 
-/// Ay ekranında dokunulan kategorinin (ya da gelirin) o aydaki kayıtları.
+/// Ay ya da Yıl ekranında dokunulan kategorinin (ya da gelirin) o dönemdeki kayıtları.
 struct KayitlarView: View {
     @EnvironmentObject private var depo: Depo
     let liste: KayitListesi
@@ -33,14 +46,14 @@ struct KayitlarView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .foregroundStyle(Color.murekkep)
-                    Text(kayitlar.isEmpty ? "Bu ayda kayıt kalmadı." : "\(Bicim.ay(liste.ay)), \(kayitlar.count) kayıt")
+                    Text(kayitlar.isEmpty ? "Bu \(yillik ? "yılda" : "ayda") kayıt kalmadı." : "\(donemAdi), \(kayitlar.count) kayıt")
                         .font(.subheadline)
                         .foregroundStyle(Color.soluk)
                     if dusulen > 0 {
                         Text("Elle yazdığın \(Bicim.tl(dusulen)) nakit harcama bundan düşüldü.").font(.subheadline).foregroundStyle(Color.soluk)
                     }
                     if liste.secim == .kategori(Kategori.sayilmaz) {
-                        Text("Bunlar ayın giderine girmez.").font(.subheadline).foregroundStyle(Color.soluk)
+                        Text("Bunlar gidere girmez.").font(.subheadline).foregroundStyle(Color.soluk)
                     }
                 }
                 .textCase(nil)
@@ -57,7 +70,23 @@ struct KayitlarView: View {
 
     /// Nakit çekimden düşülen elle yazılmış harcama; başka listelerde 0.
     private var dusulen: Int {
-        liste.secim == .kategori(Kategori.nakit) ? AyOzeti(depo.veri, liste.ay).dusulenNakit : 0
+        guard liste.secim == .kategori(Kategori.nakit) else { return 0 }
+        switch liste.donem {
+        case .ay(let ay): return AyOzeti(depo.veri, ay).dusulenNakit
+        case .yil(let yil): return YilOzeti(depo.veri, yil).dusulenNakit
+        }
+    }
+
+    private var yillik: Bool {
+        if case .yil = liste.donem { return true }
+        return false
+    }
+
+    private var donemAdi: String {
+        switch liste.donem {
+        case .ay(let ay): return Bicim.ay(ay)
+        case .yil(let yil): return String(yil)
+        }
     }
 
     private var baslik: String {
@@ -71,7 +100,7 @@ struct KayitlarView: View {
     private var secilenler: [Kayit] {
         depo.veri.kayitlar.enumerated()
             .filter { _, k in
-                guard k.tarih.ayi == liste.ay else { return false }
+                guard liste.donem.icinde(k.tarih) else { return false }
                 switch liste.secim {
                 case .kategori(let id): return k.tur == .gider && k.kategori == id
                 case .gelir: return k.tur == .gelir
@@ -85,7 +114,7 @@ struct KayitlarView: View {
         // Satırın başı işyeri ya da not; ikisi de yoksa gelirde kategori, giderde tarih.
         let kategori = liste.secim == .gelir ? depo.veri.kategori(kayit.kategori, .gelir).ad : nil
         let gun = kayit.kaynak.map { Bicim.islemGunu($0.islemTarihi, $0.taksit) } ?? Bicim.gun(kayit.tarih)
-        var yazilar = [kayit.kaynak?.aciklama, kayit.not.isEmpty ? nil : kayit.not, kategori, gun, kayit.nakit ? "nakit" : nil].compactMap { $0 }
+        var yazilar = [kayit.kaynak?.aciklama, kayit.not.isEmpty ? nil : kayit.not, kategori, gun, kayit.nakit ? "nakit" : nil, kayit.tekrar == nil ? nil : "tekrarlayan"].compactMap { $0 }
         let bas = yazilar.removeFirst()
         return TutarSatiri(tutar: Bicim.tl(kayit.tutar)) {
             VStack(alignment: .leading, spacing: 2) {

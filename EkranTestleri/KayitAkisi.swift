@@ -61,7 +61,7 @@ final class KayitAkisi: XCTestCase {
         basla("Kart 14 Aralık")
         bas("Aralık 2026 ekstresini sil")
         bas("Ekstreyi sil")
-        bekle("Yüklü ekstre kalmadı.")
+        bekle("Yüklü ekstre yok.")
         bas("Kapat")
         bekle("Henüz kayıt yok")
     }
@@ -121,6 +121,133 @@ final class KayitAkisi: XCTestCase {
         bas("Kaydı sil")
         bas("Sil")
         bekle("Bu ayda kayıt kalmadı.")
+    }
+
+    func testTekrarYilKategori() {
+        uygulama.launchArguments = ["-bosalt", "1"]
+        uygulama.launch()
+        bas("Elle ekle")
+        uygulama.textFields["Tutar, lira"].typeText("15000")
+        bas("Kira")
+        uygulama.swipeUp()
+        cevir("Her ay tekrarla")
+        bekle("kaydı hemen eklenir.")
+        goruntu("tekrar-kur")
+        bas("Kaydet")
+        bekle("15.000 TL harcandı")
+
+        // Yılda görünür; aydan ve kategoriden kayda inilir.
+        sekme("Yıl")
+        bekle("15.000 TL harcandı")
+        goruntu("yil-tek-ay")
+        bas("Kategoriler")
+        bekle("Ayda ortalama 15.000 TL harcadın.")
+        basla("Kira, 15.000 TL")
+        bekle("tekrarlayan")
+        kaydiAc("Bu kayıt her ay kendiliğinden ekleniyor.")
+        bas("Vazgeç")
+        uygulama.navigationBars.buttons.firstMatch.tap()
+        bas("Aylar")
+        bas(uygulama.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "gider 15.000 TL, gelir yazılmadı")).firstMatch, "ayın satırı", #line)
+        bekle("Yalnızca elle yazdığın kayıtlar sayılıyor.")
+
+        // Tekrar silinir, eklediği kayıt durur.
+        sekme("Ayarlar")
+        goruntu("ayarlar")
+        basla("Tekrarlayan kayıtlar")
+        bekle("Her ayın")
+        goruntu("tekrarlar")
+        basla("Kira")
+        bekle("Tekrarı düzenle")
+        goruntu("tekrar-duzenle")
+        bas("Tekrarı sil")
+        bas("Sil")
+        bekle("Tekrarlayan kayıt ekle")
+        XCTAssertFalse(uygulama.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Her ayın")).firstMatch.waitForExistence(timeout: 2))
+        geri()
+
+        // Kategori eklenir, aynı ad kabul edilmez; silinen kategorinin kaydı Diğer'e geçer.
+        basla("Kategoriler")
+        bas("Gider kategorisi ekle")
+        uygulama.textFields["Kategori adı"].typeText("Kedi")
+        bas("Kaydet")
+        bekle("Kedi")
+        bas("Gider kategorisi ekle")
+        uygulama.textFields["Kategori adı"].typeText("kedi")
+        bas("Kaydet")
+        bekle("Bu adda bir kategori var.")
+        goruntu("kategori-ayni-ad")
+        geri()
+        bas("Kira")
+        bas("Kategoriyi sil")
+        bekle("1 kayıt silinmez, Diğer kategorisine geçer.")
+        bas("Sil")
+        bekle("Gider kategorisi ekle")
+        XCTAssertFalse(uygulama.buttons["Kira"].waitForExistence(timeout: 2))
+        geri()
+        sekme("Ay")
+        bekle("15.000 TL harcandı")
+        basla("Diğer")
+        bekle("1 kayıt")
+    }
+
+    /// Yedek Dosyalar'a kaydedilir, sonra oradan seçilip geri yüklenir.
+    func testYedekGeriYukle() {
+        uygulama.launchArguments = ["-bosalt", "1"]
+        uygulama.launch()
+        elleEkle("100", "Market")
+        bekle("100 TL harcandı")
+
+        sekme("Ayarlar")
+        basla("Yedek ve Excel")
+        bas("Yedek al")
+        let dosyalara = uygulama.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Save to Files", "Dosyalara Kaydet"])).firstMatch
+        let acildi = dosyalara.waitForExistence(timeout: 15)
+        goruntu("paylas")
+        XCTAssertTrue(acildi, "paylaş penceresi açılmadı\(ekran)")
+        dosyalara.tap()
+        let kaydet = uygulama.buttons.matching(NSPredicate(format: "label IN %@", ["Save", "Kaydet"])).firstMatch
+        let klasorAcildi = kaydet.waitForExistence(timeout: 15)
+        goruntu("dosyalara-kaydet")
+        XCTAssertTrue(klasorAcildi, "Dosyalar açılmadı\(ekran)")
+        kaydet.tap()
+        bekle("Yedeği geri yükle")
+
+        sekme("Ay")
+        elleEkle("23", "Yemek")
+        bekle("123 TL harcandı")
+        sekme("Ayarlar")
+        bas("Yedeği geri yükle")
+        let dosya = uygulama.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Gelir Gider yedeği")).firstMatch
+        let bulundu = dosya.waitForExistence(timeout: 15)
+        goruntu("yedek-sec")
+        XCTAssertTrue(bulundu, "yedek listede yok\(ekran)")
+        dosya.tap()
+        bekle("Yedekte 1 kayıt var")
+        goruntu("geri-yukle-soru")
+        bas("Geri yükle")
+        bekle("Telefonda şimdi 1 kayıt var.")
+        uygulama.alerts.buttons.firstMatch.tap()
+        sekme("Ay")
+        bekle("100 TL harcandı")
+    }
+
+    private func elleEkle(_ tutar: String, _ kategori: String, satir: UInt = #line) {
+        bas("Elle ekle", satir: satir)
+        uygulama.textFields["Tutar, lira"].typeText(tutar)
+        bas(kategori, satir: satir)
+        bas("Kaydet", satir: satir)
+    }
+
+    private func sekme(_ ad: String, satir: UInt = #line) { bas(uygulama.tabBars.buttons[ad].firstMatch, "\(ad) sekmesi", satir) }
+
+    private func geri() { uygulama.navigationBars.buttons.firstMatch.tap() }
+
+    /// Anahtarın kendisi satırın sağındadır; ortasına dokunmak çevirmez.
+    private func cevir(_ ad: String, satir: UInt = #line) {
+        let anahtar = uygulama.switches.matching(NSPredicate(format: "label BEGINSWITH %@", ad)).firstMatch
+        XCTAssertTrue(anahtar.waitForExistence(timeout: 8), "anahtar yok: \(ad)\(ekran)", line: satir)
+        anahtar.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
     }
 
     /// Görüntü, simülatörün açık olduğu Mac'te deponun "ekranlar" klasörüne yazılır.

@@ -67,9 +67,30 @@ jobs:
           shoot ay-ekstreli dark -ornek ekstreli
           shoot islem light -ornek ekstreli -ekran islem
           shoot ekstreler dark -ornek tutmadi -ekran ekstreler
+          shoot yil light -ornek yil -ekran yil
+          shoot yil dark -ornek yil -ekran yil
+          shoot yil-karisik light -ornek yil-karisik -ekran yil
+          shoot yil-ekstreli light -ornek ekstreli -ekran yil
+          shoot yil-kategoriler light -ornek yil -ekran yil-kategoriler
+          shoot yil-kategoriler dark -ornek yil -ekran yil-kategoriler
+          shoot yil-kategori light -ornek yil -ekran yil-kategori
+          shoot yil-bos light -ornek bos -ekran yil
+          shoot ayarlar light -ornek yil -ekran ayarlar
+          shoot ayarlar dark -ornek yil -ekran ayarlar
+          shoot tekrarlar light -ornek yil -ekran tekrarlar
+          shoot tekrar light -ornek yil -ekran tekrar
+          shoot tekrar-form dark -ornek yil -ekran tekrar-form
+          shoot kategoriler light -ornek yil -ekran kategoriler
+          shoot isyerleri dark -ornek yil -ekran isyerleri
+          shoot isyeri light -ornek yil -ekran isyeri
+          shoot yedek light -ornek yil -ekran yedek
+          shoot yedek-degil light -ornek yil -ekran yedek -yedek "$PDF/kart.pdf"
           shoot sifre dark -ornek bos -ekran ekstre -dosya "$PDF/sifreli.pdf"
           xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large
           shoot buyuk-ay light -ornek kurus
+          shoot buyuk-yil light -ornek yil -ekran yil
+          shoot buyuk-yil-kategoriler dark -ornek yil -ekran yil-kategoriler
+          shoot buyuk-tekrarlar light -ornek yil -ekran tekrarlar
           shoot buyuk-duzenle light -ornek dolu -ekran duzenle
           shoot buyuk-kategori light -ornek ekstreli -ekran kategori
           shoot buyuk-kontrol light -ornek benzer -ekran ekstre -dosya "$PDF/kart.pdf"
