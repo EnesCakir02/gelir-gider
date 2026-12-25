@@ -7,6 +7,8 @@ struct KontrolView: View {
     /// Bütün kategorileri açık duran işyerleri.
     @State private var acikIsyerleri: Set<String> = []
     @State private var acikKategori: String?
+    /// Yeni açılan parça; Kaydet çubuğunun arkasında kalmasın diye görünür yere kaydırılır.
+    @State private var gorunsun: String?
     @State private var kaydetSor = false
     @State private var yazilamadi = false
     /// Kaydedilen ekstrenin ayı; kaydedecek bir şey yoksa nil.
@@ -20,6 +22,26 @@ struct KontrolView: View {
     private var ekstre: KartEkstresi { taslak.ekstre }
 
     var body: some View {
+        ScrollViewReader { kaydirici in
+            icerik.onChange(of: gorunsun) { yer in
+                guard let yer else { return }
+                gorunsun = nil
+                // Açılan kısım yerleştikten sonra, görünmesine yetecek kadar.
+                DispatchQueue.main.async { withAnimation { kaydirici.scrollTo(yer) } }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { altCubuk }
+        .confirmationDialog(soru.baslik, isPresented: $kaydetSor, titleVisibility: .visible) {
+            Button("Yine de kaydet", action: kaydet)
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text(soru.yazi)
+        }
+    }
+
+    // MARK: Parçalar
+
+    private var icerik: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(Ay.adlar[ekstre.kesim.ay - 1]) kart ekstresi")
@@ -59,16 +81,7 @@ struct KontrolView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 20)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { altCubuk }
-        .confirmationDialog(soru.baslik, isPresented: $kaydetSor, titleVisibility: .visible) {
-            Button("Yine de kaydet", action: kaydet)
-            Button("Vazgeç", role: .cancel) {}
-        } message: {
-            Text(soru.yazi)
-        }
     }
-
-    // MARK: Parçalar
 
     private func baslik(_ yazi: String) -> some View {
         Text(yazi).font(.headline).padding(.top, 22).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
@@ -131,12 +144,12 @@ struct KontrolView: View {
             if let secim, !acik {
                 sonuc(Text(depo.veri.kategori(secim, .gider).ad).fontWeight(.bold)
                     + Text(taslak.secimler[grup.isyeri] == nil ? "" : " olarak hatırlanacak")) {
-                    if sorulan { taslak.sec(grup.isyeri, nil) } else { _ = acikIsyerleri.insert(grup.isyeri) }
+                    if sorulan { taslak.sec(grup.isyeri, nil) } else { tumunuAc(grup.isyeri) }
                 }
             } else {
                 KategoriSecici(
                     kategoriler: depo.veri.kategoriler.filter { acik ? $0.ekstredeSecilir : Self.sikSecilen.contains($0.id) },
-                    secili: secim, baska: acik ? nil : { _ = acikIsyerleri.insert(grup.isyeri) }
+                    secili: secim, baska: acik ? nil : { tumunuAc(grup.isyeri) }
                 ) { kategori in
                     acikIsyerleri.remove(grup.isyeri)
                     taslak.sec(grup.isyeri, kategori)
@@ -144,6 +157,12 @@ struct KontrolView: View {
             }
         }
         .padding(.bottom, 10)
+        .id("isyeri " + grup.isyeri)
+    }
+
+    private func tumunuAc(_ isyeri: String) {
+        acikIsyerleri.insert(isyeri)
+        gorunsun = "isyeri " + isyeri
     }
 
     /// Tanınmayan işyeri çoğu zaman bunlardan biridir; ötekiler "Başka"nın altında.
@@ -175,7 +194,10 @@ struct KontrolView: View {
         let acik = acikKategori == pay.kategori
         let isyerleri = taslak.isyerleri(pay.kategori)
         return VStack(alignment: .leading, spacing: 0) {
-            Button { acikKategori = acik ? nil : pay.kategori } label: {
+            Button {
+                acikKategori = acik ? nil : pay.kategori
+                if !acik { gorunsun = "kategori " + pay.kategori }
+            } label: {
                 HStack(spacing: 10) {
                     TutarSatiri(tutar: Bicim.sayi(pay.tutar)) {
                         Text(depo.veri.kategori(pay.kategori, .gider).ad).fontWeight(.medium)
@@ -205,6 +227,7 @@ struct KontrolView: View {
                 .padding(.vertical, 6)
             }
         }
+        .id("kategori " + pay.kategori)
     }
 
     private var altCubuk: some View {
