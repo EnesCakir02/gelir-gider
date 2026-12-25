@@ -7,6 +7,9 @@ struct AyOzeti: Equatable {
         let kategori: Kategori
         let tutar: Int
         var id: String { kategori.id }
+
+        /// Büyükten küçüğe, eşitse ada göre.
+        static func sira(_ a: Pay, _ b: Pay) -> Bool { (b.tutar, a.kategori.ad) < (a.tutar, b.kategori.ad) }
     }
 
     let gelir: Int
@@ -37,7 +40,7 @@ struct AyOzeti: Equatable {
                 let tutar = kayitlar.reduce(0) { $0 + $1.tutar }
                 return Pay(kategori: veri.kategori(id, .gider), tutar: id == Kategori.nakit ? tutar - dusulen : tutar)
             }
-            .sorted { ($1.tutar, $0.kategori.ad) < ($0.tutar, $1.kategori.ad) }
+            .sorted(by: Pay.sira)
     }
 }
 

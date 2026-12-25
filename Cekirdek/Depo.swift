@@ -49,6 +49,12 @@ final class Depo: ObservableObject {
         degistir { $0.kayitlar.removeAll { $0.id == id } }
     }
 
+    /// Tekrarlayan kayıtların günü gelenlerini ekler; gelmediyse dosyaya dokunmaz. Yazılamazsa sonraki açılışta yine dener.
+    func gunuGelenleriEkle(_ bugun: Gun) {
+        guard veri.tekrarlar.contains(where: { !$0.gunuGelenler(bugun).isEmpty }) else { return }
+        _ = degistir { $0.tekrarlariEkle(bugun) }
+    }
+
     /// Yalnızca bozuk dosyada: eskisini kenara alıp boş başlar.
     func bosBasla() {
         guard durum == .bozuk else { return }

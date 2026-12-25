@@ -17,7 +17,26 @@ struct Ay: Hashable, Comparable {
         }
     }
 
+    /// Ayın bu günü; ay daha kısaysa son günü.
+    func gun(_ n: Int) -> Gun { Gun(yil: yil, ay: ay, gun: min(n, gunSayisi)) }
+
     static func < (a: Ay, b: Ay) -> Bool { (a.yil, a.ay) < (b.yil, b.ay) }
+}
+
+/// Kayıt dosyasında "2026-12" diye durur.
+extension Ay: Codable {
+    init(from decoder: Decoder) throws {
+        let metin = try decoder.singleValueContainer().decode(String.self)
+        guard let p = metin.eslesme(#"^(\d{4})-(\d{2})$"#), (1...12).contains(Int(p[2])!) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "geçersiz ay"))
+        }
+        self.init(yil: Int(p[1])!, ay: Int(p[2])!)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var kap = encoder.singleValueContainer()
+        try kap.encode(String(format: "%04d-%02d", yil, ay))
+    }
 }
 
 /// Saat dilimi olmayan takvim günü; telefon başka ülkedeyken gün kaymaz.

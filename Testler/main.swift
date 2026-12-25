@@ -1,5 +1,5 @@
 // Uygulamanın testleri. IPA derlenmeden önce GitHub'da çalışır:
-//   swiftc Cekirdek/*.swift Testler/*.swift -o testler && ./testler Testler/uydurma
+//   swiftc Cekirdek/*.swift Testler/*.swift -o testler && ./testler Testler/uydurma [Excel örneğinin klasörü]
 // PDF'leri araclar/uydurma.ps1 üretir; içlerindeki her ad ve rakam uydurmadır.
 import CoreGraphics
 import Foundation
@@ -91,6 +91,7 @@ bekle("geçersiz tarih", Gun("99/99/9999"), nil)
 
 kayitTestleri()
 ekstreTestleri()
+yilTestleri()
 
 print(kalan == 0 ? "\nHepsi geçti" : "\n\(kalan) test kaldı")
 exit(kalan == 0 ? 0 : 1)

@@ -42,6 +42,8 @@ struct EkstreTaslagi {
         var kayitli = Dictionary(veri.kayitlar.compactMap(Imza.init).map { ($0, 1) }, uniquingKeysWith: +)
         var elle = veri.kayitlar.filter { $0.kaynak == nil && $0.tur == .gider }
         var kalemler: [Kalem] = []
+        // Kullanıcının sildiği kategori önerilmez, o işyeri sorulur.
+        let kategoriler = Set(veri.kategoriler.map(\.id))
         for islem in ekstre.islemler {
             let imza = Imza(islem)
             if let n = kayitli[imza], n > 0 {
@@ -51,9 +53,10 @@ struct EkstreTaslagi {
             let yakin = elle.indices
                 .filter { elle[$0].tutar == islem.tutar && abs(elle[$0].tarih.gunFarki(islem.tarih)) <= 3 }
                 .min { abs(elle[$0].tarih.gunFarki(islem.tarih)) < abs(elle[$1].tarih.gunFarki(islem.tarih)) }
+            let bulunan = Siniflandirici.kategori(islem, ogrenilen: veri.ogrenilen) ?? (islem.tarihsiz && islem.tutar > 0 ? Kategori.banka : nil)
             kalemler.append(Kalem(
                 id: kalemler.count, islem: islem, isyeri: Isyeri.anahtar(islem.aciklama),
-                oneri: Siniflandirici.kategori(islem, ogrenilen: veri.ogrenilen) ?? (islem.tarihsiz && islem.tutar > 0 ? Kategori.banka : nil),
+                oneri: bulunan.flatMap { kategoriler.contains($0) ? $0 : nil },
                 benzer: yakin.map { elle.remove(at: $0) }
             ))
         }

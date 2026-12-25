@@ -20,12 +20,23 @@ struct VeriDosyasi {
         } catch let hata as CocoaError where hata.code == .fileReadNoSuchFile {
             return nil
         }
+        return try Self.coz(icerik)
+    }
+
+    /// Kayıt dosyasının ya da yedeğin içi; ikisi aynı biçimdedir.
+    static func coz(_ icerik: Data) throws -> Veri {
         struct Surum: Decodable { let surum: Int }
         let okuyucu = JSONDecoder()
         guard let s = try? okuyucu.decode(Surum.self, from: icerik) else { throw VeriHatasi.bozuk }
         guard s.surum <= Veri.guncelSurum else { throw VeriHatasi.yeniSurum }
         guard let veri = try? okuyucu.decode(Veri.self, from: icerik) else { throw VeriHatasi.bozuk }
         return veri
+    }
+
+    static func kodla(_ veri: Veri) throws -> Data {
+        let yazici = JSONEncoder()
+        yazici.outputFormatting = .sortedKeys
+        return try yazici.encode(veri)
     }
 
     func yaz(_ veri: Veri) throws {
@@ -36,14 +47,12 @@ struct VeriDosyasi {
         ozellik.isExcludedFromBackup = true
         try klasor.setResourceValues(ozellik)
 
-        let yazici = JSONEncoder()
-        yazici.outputFormatting = .sortedKeys
         #if os(iOS)
         let secenek: Data.WritingOptions = [.atomic, .completeFileProtection]
         #else
         let secenek: Data.WritingOptions = .atomic
         #endif
-        try yazici.encode(veri).write(to: adres, options: secenek)
+        try Self.kodla(veri).write(to: adres, options: secenek)
     }
 
     /// Bozuk dosyayı silmeden yoldan çeker.

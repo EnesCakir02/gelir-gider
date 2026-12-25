@@ -17,7 +17,15 @@ jobs:
       - name: Testleri çalıştır
         run: |
           swiftc Cekirdek/*.swift Testler/*.swift -o "$RUNNER_TEMP/testler"
-          "$RUNNER_TEMP/testler" Testler/uydurma
+          mkdir excel
+          "$RUNNER_TEMP/testler" Testler/uydurma excel
+      # Apple'ın kendi okuyucusu da açabiliyor mu diye bakılır; görüntü üretemezse iş durmaz.
+      - name: Excel örneğinin görüntüsünü al
+        run: qlmanage -t -s 1200 -o excel excel/ornek.xlsx || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: excel
+          path: excel
 
   ipa:
     runs-on: macos-latest

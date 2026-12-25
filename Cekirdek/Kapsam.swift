@@ -23,6 +23,11 @@ struct Kapsam: Equatable {
             .sorted { ($0.kart ?? "") < ($1.kart ?? "") }
     }
 
+    /// Kaydı olup da ekstresi ayın tamamını kapsamayan aylar.
+    static func eksikler(_ veri: Veri, _ aylar: [Ay]) -> [Ay] {
+        aylar.filter { olustur(veri, $0).contains { $0.durum != .tam } }
+    }
+
     private static func durum(_ ekstreler: [Ekstre], _ ay: Ay) -> Durum {
         let gunler = (1...ay.gunSayisi).map { Gun(yil: ay.yil, ay: ay.ay, gun: $0) }
         let yuklu = gunler.map { g in ekstreler.contains { $0.baslangic <= g && g <= $0.kesim } }
