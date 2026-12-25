@@ -344,6 +344,7 @@ final class KayitAkisi: XCTestCase {
         uygulama.launchArguments = ["-bosalt", "1"]
         uygulama.launch()
         bas("Ekstre yükle")
+        bas("Ekstre seç")
         let dosya = uygulama.cells.matching(NSPredicate(format: "label BEGINSWITH %@", "kart")).firstMatch
         for adlar in [["Browse", "Göz At"], ["On My iPhone", "iPhone'umda"]] where !dosya.waitForExistence(timeout: 5) {
             let yer = uygulama.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", adlar)).firstMatch
