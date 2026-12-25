@@ -177,11 +177,13 @@ final class KayitAkisi: XCTestCase {
         bekle("Bu adda bir kategori var.")
         goruntu("kategori-ayni-ad")
         geri()
+        // Liste aşağıda kalmıştı; ekranda olmayan satır ağaçta da yoktur.
+        for _ in 0..<4 where !uygulama.buttons["Kira"].exists { uygulama.swipeDown() }
         bas("Kira")
         bas("Kategoriyi sil")
         bekle("1 kayıt silinmez, Diğer kategorisine geçer.")
         bas("Sil")
-        bekle("Gider kategorisi ekle")
+        bekle("Ulaşım")
         XCTAssertFalse(uygulama.buttons["Kira"].waitForExistence(timeout: 2))
         geri()
         sekme("Ay")
@@ -263,6 +265,11 @@ final class KayitAkisi: XCTestCase {
 
         bas("Yedeği geri yükle")
         let dosya = uygulama.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Gelir Gider yedeği")).firstMatch
+        // Pencere "Son kullanılanlar"da açılabilir; dosya kaydedildiği klasörde aranır.
+        for adlar in [["Browse", "Göz At"], ["On My iPhone", "iPhone'umda"]] where !dosya.waitForExistence(timeout: 5) {
+            let yer = uygulama.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", adlar)).firstMatch
+            if yer.waitForExistence(timeout: 5) { yer.tap() }
+        }
         let bulundu = dosya.waitForExistence(timeout: 15)
         goruntu("yedek-sec")
         XCTAssertTrue(bulundu, "yedek listede yok\(ekran)")
