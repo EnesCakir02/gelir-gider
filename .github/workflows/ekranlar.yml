@@ -150,6 +150,12 @@ jobs:
             -project GelirGider.xcodeproj -scheme GelirGider \
             -destination "id=$UDID" -derivedDataPath build 2>&1 | tee ekranlar/deneme.log | grep -E 'error:|Test Case|Executed|TEST|BUILD|failed|NOT:'
 
+      - name: Uygulamanın kendi günlüğü
+        if: always()
+        run: |
+          xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'process == "GelirGider" AND (eventMessage CONTAINS "SECICI" OR eventMessage CONTAINS[c] "present" OR subsystem CONTAINS "DocumentManager" OR eventMessage CONTAINS[c] "picker")' | tail -300 > ekranlar/uygulama.log || true
+          grep SECICI ekranlar/uygulama.log || echo "NOT: seçici hiç sonuç vermedi"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

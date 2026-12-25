@@ -36,6 +36,9 @@ struct EkstreView: View {
         }
         .interactiveDismissDisabled(okundu)
         .fileImporter(isPresented: $secici, allowedContentTypes: [.pdf]) { sonuc in
+            #if DEBUG
+            NSLog("SECICI ekstre: %@", String(describing: sonuc))
+            #endif
             if case .success(let url) = sonuc { ac(url) }
         }
         .onAppear {
