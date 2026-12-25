@@ -24,7 +24,7 @@ final class KayitAkisi: XCTestCase {
         bekle("Seçilecek işlem kalmadı")
         basla("Yemek")
         bekle("KÖŞE KAHVE")
-        bas(uygulama.buttons.matching(identifier: "Değiştir").element(boundBy: 1), "ikinci Değiştir", #line)
+        bas(uygulama.buttons.matching(NSPredicate(format: "label == %@", "Değiştir")).element(boundBy: 1), "ikinci Değiştir", #line)
         bas("Eğlence")
         basla("Eğlence")
         bekle("Eğlence olarak hatırlanacak")
