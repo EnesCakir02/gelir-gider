@@ -14,13 +14,15 @@ Telefonda aynı anda en fazla 3 böyle uygulama durabilir.
 Yeni sürümü eskisinin üstüne, aynı Apple kimliğiyle yükle: kayıtların durur. Uygulamayı telefondan
 silersen kayıtlar da silinir.
 
-## Ay ekranı ve elle kayıt (0.2)
+## Ekstre yükleme (0.3)
 
-1. **Elle ekle** ile bir gelir (maaş) ve birkaç gider yaz. Kalan, şerit ve liste hemen değişmeli.
-2. Listede bir kategoriye, sonra bir kayda dokun: düzelt, tarihini geçen aya al, birini sil.
-3. Soldaki okla geçen aya geç; tarihi değiştirdiğin kayıt orada olmalı.
-4. Uygulamayı kapatıp yeniden aç: kayıtlar yerinde durmalı.
+1. **Ekstre yükle**'ye bas, Akbank kart ekstrenin PDF'ini seç. PDF'i paylaş menüsünden de gönderebilirsin.
+2. Üstte **Toplam ekstreyle tutuyor** yazmalı. Tanınmayan işyerlerinin kategorisini seç; bir kategoriye
+   dokununca altındaki işyerleri açılır, yanlış olanı **Değiştir** ile düzelt.
+3. **… işlemi kaydet**'e bas: işlemler Ay ekranında görünür. Taksitler hesap kesim ayına yazılır.
+4. Aynı PDF'i yeniden yükle: "hepsi zaten kayıtlı" demeli, hiçbir şey çoğalmamalı.
+5. Bir işlemin kategorisini listeden değiştir: **Hep böyle olsun** dersen o işyeri hatırlanır.
+6. Yanlış yüklediğin ekstreyi "Kart … kadar yüklü" satırına dokunup silebilirsin.
 
-Kayıtlar yalnızca telefonda durur, iCloud yedeğine girmez ve internete gönderilmez. **Ekstre oku** şimdilik
-yalnızca gösterir; ekstredeki işlemler sonraki sürümde ay hesabına girecek. Yıl ekranı, ayarlar ve yedek
-henüz yok.
+Kayıtlar yalnızca telefonda durur, iCloud yedeğine girmez ve internete gönderilmez; PDF'in kendisi saklanmaz.
+Hesap ekstresi, yıl ekranı, ayarlar ve yedek henüz yok.
