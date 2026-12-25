@@ -237,6 +237,9 @@ struct IkiliSecici<Deger: Hashable>: View {
                 } label: {
                     Text(ad)
                         .font(.subheadline.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.4)
+                        .padding(.horizontal, 12)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(deger == secili ? Color.zemin : Color.murekkep)
                         .background { if deger == secili { Capsule().fill(Color.murekkep) } }

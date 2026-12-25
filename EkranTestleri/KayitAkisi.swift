@@ -129,7 +129,6 @@ final class KayitAkisi: XCTestCase {
         bas("Elle ekle")
         uygulama.textFields["Tutar, lira"].typeText("15000")
         bas("Kira")
-        uygulama.swipeUp()
         cevir("Her ay tekrarla")
         bekle("kaydı hemen eklenir.")
         goruntu("tekrar-kur")
@@ -191,32 +190,77 @@ final class KayitAkisi: XCTestCase {
         bekle("1 kayıt")
     }
 
-    /// Yedek Dosyalar'a kaydedilir, sonra oradan seçilip geri yüklenir.
-    func testYedekGeriYukle() {
+    /// Yedek önce sorar; vazgeçilince hiçbir şey değişmez, onaylanınca kayıtların yerine geçer.
+    func testYedekGeriYukle() throws {
+        let bugun = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date())
+        let gun = String(format: "%04d-%02d-%02d", bugun.year!, bugun.month!, bugun.day!)
+        let icerik = """
+        {"surum":3,"kategoriler":[{"id":"market","ad":"Market","tur":"gider"},{"id":"yemek","ad":"Yemek","tur":"gider"},{"id":"diger","ad":"Diğer","tur":"gider"}],\
+        "kayitlar":[{"id":"7D1E8B0A-1111-4222-8333-444455557777","tur":"gider","tutar":10000,"kategori":"market","tarih":"\(gun)","not":"","nakit":true}],\
+        "ekstreler":[],"ogrenilen":{},"tekrarlar":[]}
+        """
+        let yedek = FileManager.default.temporaryDirectory.appendingPathComponent("yedek.json")
+        try Data(icerik.utf8).write(to: yedek)
+
+        uygulama.launchArguments = ["-bosalt", "1", "-yedek", yedek.path]
+        uygulama.launch()
+        elleEkle("23", "Yemek")
+        bekle("23 TL harcandı")
+        sekme("Ayarlar")
+        basla("Yedek ve Excel")
+        bekle("Yedekte 1 kayıt var")
+        bekle("Telefondaki 1 kaydın yerine geçer.")
+        goruntu("geri-yukle-soru")
+        // Yeni iOS'ta bu soruda Vazgeç düğmesi yoktur, dışına dokunulur.
+        let vazgec = uygulama.buttons["Vazgeç"].firstMatch
+        if vazgec.exists { vazgec.tap() } else { uygulama.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap() }
+
+        uygulama.terminate()
+        uygulama.launchArguments = ["-yedek", yedek.path]
+        uygulama.launch()
+        bekle("23 TL harcandı")
+        sekme("Ayarlar")
+        basla("Yedek ve Excel")
+        bekle("Yedekte 1 kayıt var")
+        bas("Geri yükle")
+        bekle("Telefonda şimdi 1 kayıt var.")
+        uygulama.alerts.buttons.firstMatch.tap()
+        sekme("Ay")
+        bekle("100 TL harcandı")
+
+        uygulama.terminate()
+        uygulama.launchArguments = []
+        uygulama.launch()
+        bekle("100 TL harcandı")
+    }
+
+    /// Yedek, iOS'un paylaş penceresinden Dosyalar'a kaydedilir, sonra oradan seçilir.
+    func testYedekDosyalardan() {
         uygulama.launchArguments = ["-bosalt", "1"]
         uygulama.launch()
         elleEkle("100", "Market")
         bekle("100 TL harcandı")
-
         sekme("Ayarlar")
         basla("Yedek ve Excel")
         bas("Yedek al")
-        let dosyalara = uygulama.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Save to Files", "Dosyalara Kaydet"])).firstMatch
-        let acildi = dosyalara.waitForExistence(timeout: 15)
-        goruntu("paylas")
-        XCTAssertTrue(acildi, "paylaş penceresi açılmadı\(ekran)")
-        dosyalara.tap()
+        let dosyalara = uygulama.staticTexts.matching(NSPredicate(format: "label IN %@", ["Save to Files", "Dosyalara Kaydet"])).firstMatch
         let kaydet = uygulama.buttons.matching(NSPredicate(format: "label IN %@", ["Save", "Kaydet"])).firstMatch
-        let klasorAcildi = kaydet.waitForExistence(timeout: 15)
-        goruntu("dosyalara-kaydet")
-        XCTAssertTrue(klasorAcildi, "Dosyalar açılmadı\(ekran)")
+        XCTAssertTrue(dosyalara.waitForExistence(timeout: 15), "paylaş penceresi açılmadı\(ekran)")
+        goruntu("paylas")
+        // Pencere dosyanın önizlemesini yükleyince satırlarını yeniler; o sırada dokunuş boşa gidebilir.
+        var deneme = 0
+        while deneme < 3, !kaydet.exists {
+            deneme += 1
+            print("NOT: Dosyalara kaydet, \(deneme). dokunuş, yeri \(dosyalara.frame), dokunulur \(dosyalara.isHittable)")
+            dosyalara.tap()
+            _ = kaydet.waitForExistence(timeout: 10)
+            goruntu("dosyalara-kaydet-\(deneme)")
+        }
+        XCTAssertTrue(kaydet.exists, "Dosyalar açılmadı\(ekran)")
+        print("NOT: Dosyalar \(deneme). dokunuşta açıldı")
         kaydet.tap()
-        bekle("Yedeği geri yükle")
+        XCTAssertTrue(kaydet.waitForNonExistence(timeout: 15), "Dosyalar kapanmadı\(ekran)")
 
-        sekme("Ay")
-        elleEkle("23", "Yemek")
-        bekle("123 TL harcandı")
-        sekme("Ayarlar")
         bas("Yedeği geri yükle")
         let dosya = uygulama.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Gelir Gider yedeği")).firstMatch
         let bulundu = dosya.waitForExistence(timeout: 15)
@@ -224,12 +268,6 @@ final class KayitAkisi: XCTestCase {
         XCTAssertTrue(bulundu, "yedek listede yok\(ekran)")
         dosya.tap()
         bekle("Yedekte 1 kayıt var")
-        goruntu("geri-yukle-soru")
-        bas("Geri yükle")
-        bekle("Telefonda şimdi 1 kayıt var.")
-        uygulama.alerts.buttons.firstMatch.tap()
-        sekme("Ay")
-        bekle("100 TL harcandı")
     }
 
     private func elleEkle(_ tutar: String, _ kategori: String, satir: UInt = #line) {
@@ -243,11 +281,17 @@ final class KayitAkisi: XCTestCase {
 
     private func geri() { uygulama.navigationBars.buttons.firstMatch.tap() }
 
-    /// Anahtarın kendisi satırın sağındadır; ortasına dokunmak çevirmez.
+    /// Anahtarın kendisi satırın sağındadır; ortasına dokunmak çevirmez. Klavyenin arkasındaysa önce görünür yere kaydırılır.
     private func cevir(_ ad: String, satir: UInt = #line) {
         let anahtar = uygulama.switches.matching(NSPredicate(format: "label BEGINSWITH %@", ad)).firstMatch
         XCTAssertTrue(anahtar.waitForExistence(timeout: 8), "anahtar yok: \(ad)\(ekran)", line: satir)
+        let kaydet = uygulama.buttons["Kaydet"].firstMatch
+        for _ in 0..<4 where anahtar.frame.maxY > kaydet.frame.minY {
+            let alt = uygulama.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 12, dy: kaydet.frame.minY - 30))
+            alt.press(forDuration: 0.05, thenDragTo: alt.withOffset(CGVector(dx: 0, dy: -200)))
+        }
         anahtar.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(anahtar.value as? String, "1", "anahtar açılmadı: \(ad)\(ekran)", line: satir)
     }
 
     /// Görüntü, simülatörün açık olduğu Mac'te deponun "ekranlar" klasörüne yazılır.
